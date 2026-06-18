@@ -10,7 +10,6 @@ export class GameController {
   private elapsedTime: number = 0;
   private lastTickTime: number = Date.now();
   private isPaused: boolean = false;
-  private isGameControllerActive: boolean = true;
 
   private keyManager: KeyListenerManager;
   private gameState: GameState;
@@ -18,47 +17,37 @@ export class GameController {
   private renderer: CLIRendererVisitor;
   private readonly baseSpeed: number;
   private finishHandler?: () => void;
+  private loopTimeoutId?: NodeJS.Timeout;
 
   constructor(snakeTheme: SnakeTheme, config: GameConfig) {
-    this.baseSpeed = config.initialSpeed;
     this.gameState = new GameState(config);
     this.boardUi = new MainBoardGameUI(config);
     this.renderer = new CLIRendererVisitor(config);
     this.renderer.SnakeTheme = snakeTheme;
+    this.baseSpeed = config.initialSpeed;
     this.keyManager = new KeyListenerManager();
 
-    this.registerMovementControls();
-    this.registerPauseControls();
-    this.registerRestartControls();
-    this.registerExitControls();
+    this.registerControls();
   }
 
-  private registerMovementControls(): void {
+  private registerControls(): void {
     this.keyManager.register(["up", "down", "left", "right"], (_, key) => {
       this.gameState.NextDirection = key.name;
     });
-  }
 
-  private registerPauseControls(): void {
     this.keyManager.register(["p", "P"], (_, __) => {
       if (this.gameState.IsGameOver) return;
-      if (this.isPaused) this.resume();
+
+      if (this.isPaused) this.resumeFromPause();
       else this.pause();
     });
-  }
 
-  private registerRestartControls(): void {
     this.keyManager.register(["r", "R"], (_, __) => {
-      if (this.isPaused) return;
-      this.boardUi.hideOverlay();
       this.restart();
     });
-  }
 
-  private registerExitControls(): void {
     this.keyManager.register(["x", "X"], (_, __) => {
       this.destroy();
-      this.finishHandler?.();
     });
   }
 
@@ -73,6 +62,15 @@ export class GameController {
     this.isPaused = false;
   }
 
+  private isLoopRunning(): boolean { return this.loopTimeoutId !== undefined; }
+
+  private stopGameLoop(): void {
+    if (!this.loopTimeoutId) return;
+
+    clearTimeout(this.loopTimeoutId);
+    this.loopTimeoutId = undefined;
+  }
+
   private updateElapsedTime(): void {
     const now = Date.now();
     this.elapsedTime += now - this.lastTickTime;
@@ -81,27 +79,23 @@ export class GameController {
 
   private pause(): void {
     this.isPaused = true;
+    this.stopGameLoop();
+
     this.boardUi.showOverlay({
       title: "Paused",
       footer: "[P] resume",
     });
   }
 
-  private showGameOver(): void {
+  private finishGame(): void {
+    this.stopGameLoop();
+
     this.boardUi.showOverlay({
       title: "Game Over!",
       content: this.gameState.GameOverMessage,
       footer: "[R] restart  [X] exit",
       type: "error",
     });
-  }
-
-  private syncSpeedMultiplier(): void {
-    const multiplier = this.gameState.Snake.SpeedMultiplier;
-
-    if (this.currentSpeedMultiplier === multiplier) return;
-
-    this.currentSpeedMultiplier = multiplier;
   }
 
   private render(): void {
@@ -121,26 +115,30 @@ export class GameController {
 
     this.gameState.update({ elapsedTime: this.elapsedTime });
 
-    this.render();
+    this.currentSpeedMultiplier = this.gameState.Snake.SpeedMultiplier;
 
-    this.syncSpeedMultiplier();
+    this.render();
   }
 
   private startGameLoop(): void {
-    const loop = () => {
-      if (this.isPaused || !this.isGameControllerActive) return;
+    if (this.isLoopRunning()) return;
 
+    const loop = () => {
       this.update();
 
-      if (this.gameState.IsGameOver) return this.showGameOver();
+      if (this.gameState.IsGameOver) return this.finishGame();
 
-      setTimeout(loop, this.baseSpeed * this.currentSpeedMultiplier);
+      this.loopTimeoutId = setTimeout(
+        loop,
+        this.baseSpeed * this.currentSpeedMultiplier
+      );
     };
 
-    loop();
+    this.loopTimeoutId = setTimeout(loop, 0);
   }
 
-  private resume(): void {
+  private resumeFromPause(): void {
+    if (!this.isPaused) return;
     if (this.gameState.IsGameOver) return;
 
     this.isPaused = false;
@@ -151,26 +149,28 @@ export class GameController {
   }
 
   private restart(): void {
-    const shouldRestartLoop = this.gameState.IsGameOver;
+    if (this.isPaused) return;
 
+    this.stopGameLoop();
     this.resetRuntimeState();
+    this.boardUi.hideOverlay();
     this.gameState.reset();
-
-    if (shouldRestartLoop) this.startGameLoop();
+    this.startGameLoop();
   }
 
   public start(): void {
     this.lastTickTime = Date.now();
-
     this.startGameLoop();
   }
 
   public destroy(): void {
-    this.isGameControllerActive = false;
+    this.stopGameLoop();
 
     this.boardUi.close();
     this.keyManager.unregisterAll();
     this.gameState.endGame("Close Game");
+
+    this.finishHandler?.();
   }
 
 }
