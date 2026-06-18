@@ -32,11 +32,11 @@ export class SnakeGame {
 
   private initGame(): void {
     this.mainMenu.hide();
-    const game = new GameController(this.selectedTheme, this.config);
-    game.onFinish(() => {
+    const game = new GameController(this.selectedTheme, Screen, this.config);
+    game.onExit(() => {
+      game.destroy();
       this.mainMenu.show();
-    });
-    game.start();
+    }).start();
   }
 
   private getThemeSelector(): ThemeSelectorController {

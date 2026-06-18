@@ -1,3 +1,4 @@
+import blessed from 'neo-blessed';
 import { CLIRendererVisitor } from "./rendering/CLIRendererVisitor";
 import { KeyListenerManager } from "./ui/KeyListenerManager";
 import { MainBoardGameUI } from "./ui/MainBoardGameUI";
@@ -11,48 +12,49 @@ export class GameController {
   private lastTickTime: number = Date.now();
   private isPaused: boolean = false;
 
-  private keyManager: KeyListenerManager;
+  private boardKeyManager: KeyListenerManager;
   private gameState: GameState;
   private boardUi: MainBoardGameUI;
   private renderer: CLIRendererVisitor;
   private readonly baseSpeed: number;
-  private finishHandler?: () => void;
+  private onExitHandler?: () => void;
   private loopTimeoutId?: NodeJS.Timeout;
 
-  constructor(snakeTheme: SnakeTheme, config: GameConfig) {
+  constructor(snakeTheme: SnakeTheme, screen: blessed.Widgets.Screen, config: GameConfig) {
+    this.baseSpeed = config.initialSpeed;
     this.gameState = new GameState(config);
-    this.boardUi = new MainBoardGameUI(config);
     this.renderer = new CLIRendererVisitor(config);
     this.renderer.SnakeTheme = snakeTheme;
-    this.baseSpeed = config.initialSpeed;
-    this.keyManager = new KeyListenerManager();
+    this.boardUi = new MainBoardGameUI(screen, config);
+    this.boardKeyManager = new KeyListenerManager(this.boardUi.BoardElement);
 
     this.registerControls();
   }
 
   private registerControls(): void {
-    this.keyManager.register(["up", "down", "left", "right"], (_, key) => {
+    this.boardKeyManager.register(["up", "down", "left", "right"], (_, key) => {
       this.gameState.NextDirection = key.name;
     });
 
-    this.keyManager.register(["p", "P"], (_, __) => {
+    this.boardKeyManager.register(["p", "P"], (_, __) => {
       if (this.gameState.IsGameOver) return;
 
       if (this.isPaused) this.resumeFromPause();
       else this.pause();
     });
 
-    this.keyManager.register(["r", "R"], (_, __) => {
+    this.boardKeyManager.register(["r", "R"], (_, __) => {
       this.restart();
     });
 
-    this.keyManager.register(["x", "X"], (_, __) => {
-      this.destroy();
+    this.boardKeyManager.register(["x", "X"], (_, __) => {
+      this.onExitHandler?.();
     });
   }
 
-  public onFinish(callback: () => void): void {
-    this.finishHandler = callback;
+  public onExit(callback: () => void) {
+    this.onExitHandler = callback;
+    return this;
   }
 
   private resetRuntimeState(): void {
@@ -167,10 +169,8 @@ export class GameController {
     this.stopGameLoop();
 
     this.boardUi.close();
-    this.keyManager.unregisterAll();
+    this.boardKeyManager.unregisterAll();
     this.gameState.endGame("Close Game");
-
-    this.finishHandler?.();
   }
 
 }

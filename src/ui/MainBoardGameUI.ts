@@ -1,5 +1,4 @@
 import blessed from 'neo-blessed';
-import { Screen } from './screen';
 
 export interface BoardUIConfig {
   cellWidth: number;
@@ -35,22 +34,22 @@ export class MainBoardGameUI {
   private config: BoardUIConfig;
   private layoutConfig: LayoutConfig;
 
-  constructor(config: BoardUIConfig) {
+  constructor(private screen: blessed.Widgets.Screen, config: BoardUIConfig) {
     this.config = config;
     this.layoutConfig = this.createLayoutConfig();
     this.container = this.createContainer();
     this.board = this.createBoard();
     this.statsBox = this.createStatsBox();
-    Screen.append(this.container);
+    this.screen.append(this.container);
   }
 
-  update(): void {
-    Screen.render();
-  }
+  get BoardElement() { return this.board; }
+
+  update(): void { this.screen.render(); }
 
   close(): void {
-    Screen.remove(this.container);
-    Screen.render();
+    this.screen.remove(this.container);
+    this.screen.render();
   }
 
   private createLayoutConfig(): LayoutConfig {
@@ -132,7 +131,7 @@ export class MainBoardGameUI {
       tags: true
     });
 
-    Screen.render();
+    this.screen.render();
   }
 
   addBoardContent(content: string): void {
@@ -147,7 +146,7 @@ export class MainBoardGameUI {
     if (this.overlay) {
       this.container.remove(this.overlay);
       this.overlay = null;
-      Screen.render();
+      this.screen.render();
     }
   }
 
