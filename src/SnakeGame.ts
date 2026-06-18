@@ -41,17 +41,17 @@ export class SnakeGame {
 
   private getThemeSelector(): ThemeSelectorController {
     if (this.themeSelector) return this.themeSelector;
-    this.themeSelector = new ThemeSelectorController({
-      cellWidth: this.config.cellWidth,
-      screen: Screen,
-      onSelect: (selected) => {
+    this.themeSelector = new ThemeSelectorController(this.config.cellWidth, Screen)
+      .onSelect((selected) => {
+        this.themeSelector?.close();
         this.selectedTheme = selected;
         this.mainMenu.show();
-      },
-      onCancel: () => {
+      })
+      .onCancel(() => {
+        this.themeSelector?.close();
         this.mainMenu.show();
-      }
-    });
+      });
+
     return this.themeSelector;
   }
 

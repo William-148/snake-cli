@@ -12,29 +12,20 @@ export const THEME_SELECTOR_LAYOUT: ThemeSelectorLayoutConfig = {
 
 const SNAKE_INITIAL_POSITION = { x: 11, y: 9 };
 
-export type ThemeSelectorOptions = {
-  cellWidth: number;
-  screen: blessed.Widgets.Screen;
-  onSelect: (selected: SnakeTheme) => void;
-  onCancel: () => void;
-}
-
 export class ThemeSelectorController {
   private themeSelectorMenu: ThemeSelectorMenu;
   private themePreview: CLISnakeThemePreview;
 
-  constructor(options: ThemeSelectorOptions) {
+  constructor(cellWidth: number, screen: blessed.Widgets.Screen) {
     this.themeSelectorMenu = new ThemeSelectorMenu({
       themes: SnakeThemes.map((i) => i.name),
-      screen: options.screen,
+      screen,
       themeSelectorLayoutConfig: THEME_SELECTOR_LAYOUT,
     });
 
-    this.themePreview = this.createThemePreview(options.cellWidth);
+    this.themePreview = this.createThemePreview(cellWidth);
 
-    this.registerSelectListener(options.onSelect);
     this.registerFocusListener();
-    this.registerCancelListener(options.onCancel);
   }
 
   private createThemePreview(cellWidth: number): CLISnakeThemePreview {
@@ -50,14 +41,6 @@ export class ThemeSelectorController {
     this.themeSelectorMenu.setPreview(theme.name, board);
   }
 
-  private registerSelectListener(callback: ThemeSelectorOptions['onSelect']): void {
-    this.themeSelectorMenu.onSelect((_, index) => {
-      this.themeSelectorMenu.close();
-      const theme = SnakeThemes[index];
-      if (theme) callback(theme);
-    });
-  }
-
   private registerFocusListener(): void {
     this.themeSelectorMenu.onFocus((_, index) => {
       const theme = SnakeThemes[index];
@@ -65,11 +48,17 @@ export class ThemeSelectorController {
     });
   }
 
-  private registerCancelListener(callback: ThemeSelectorOptions['onCancel']): void {
-    this.themeSelectorMenu.onCancel(() => {
-      this.themeSelectorMenu.close();
-      callback();
+  public onSelect(callback: (selected: SnakeTheme) => void) {
+    this.themeSelectorMenu.onSelect((_, index) => {
+      const theme = SnakeThemes[index];
+      if (theme) callback(theme);
     });
+    return this;
+  }
+
+  public onCancel(callback: () => void) {
+    this.themeSelectorMenu.onCancel(callback);
+    return this;
   }
 
   public close(): void {
