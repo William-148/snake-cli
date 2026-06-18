@@ -1,0 +1,16 @@
+{
+  "name": "snake",
+  "module": "index.ts",
+  "devDependencies": {
+    "@types/blessed": "^0.1.27",
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "neo-blessed": "^0.2.0"
+  }
+}
