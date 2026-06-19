@@ -1,4 +1,4 @@
-import type { GameConfig } from "./GameConfig";
+import type { BoardSize, CollisionConfig, GameConfig } from "./GameConfig";
 import type { GameContext } from "./GameContext";
 import { Snake } from "./snake/Snake";
 import { Item } from "./items/Item";
@@ -15,18 +15,25 @@ export class GameState {
   private items: Map<string, Item>;
   private stats: Stats;
   private itemFactory: ItemFactory;
-  private config: GameConfig;
+  private board: BoardSize;
+  private collision: CollisionConfig;
+  private defaultSnakeLength: number;
 
   private isGameOver: boolean = false;
   private gameOverMessage?: string;
   private directionBuffer: Direction[];
 
   constructor(config: GameConfig) {
-    this.config = config;
     this.directionBuffer = [];
     this.items = new Map();
     this.stats = new Stats();
     this.itemFactory = new ItemFactory();
+
+    const { board, collision, initialSnakeLength } = config;
+    this.board = board;
+    this.collision = collision;
+    this.defaultSnakeLength = initialSnakeLength;
+
     this.snake = this.createDefaultSnake();
     this.createDefaultItem();
   }
@@ -68,26 +75,25 @@ export class GameState {
   }
 
   private createDefaultSnake(): Snake {
-    const { width, height, initialSnakeLength } = this.config;
+    const { columnCount, rowCount } = this.board;
+    const centerX = Math.floor(columnCount / 2) + Math.floor(this.defaultSnakeLength / 2);
+    const centerY = Math.floor(rowCount / 2);
 
     return new Snake({
-      initPosition: {
-        x: Math.floor(width / 2) + Math.floor(initialSnakeLength / 2),
-        y: Math.floor(height / 2),
-      },
-      length: initialSnakeLength,
+      initPosition: { x: centerX, y: centerY },
+      length: this.defaultSnakeLength
     });
   }
 
   private createDefaultItem(): void {
-    const { width, height } = this.config;
+    const { columnCount, rowCount } = this.board;
     let point: Point;
 
     do {
-      point = {
-        x: Math.floor(Math.random() * width),
-        y: Math.floor(Math.random() * height),
-      };
+      const randomX = Math.floor(Math.random() * columnCount);
+      const randomY = Math.floor(Math.random() * rowCount);
+
+      point = { x: randomX, y: randomY };
     } while (this.snake.hasPointOccuped(point));
 
     this.items.set(PointToStr(point), this.itemFactory.createFood(point));
@@ -95,9 +101,10 @@ export class GameState {
 
   private calculateFreeCells(): Point[] {
     const freeCells: Point[] = [];
+    const { columnCount, rowCount } = this.board;
 
-    for (let y = 0; y < this.config.height; y++) {
-      for (let x = 0; x < this.config.width; x++) {
+    for (let y = 0; y < rowCount; y++) {
+      for (let x = 0; x < columnCount; x++) {
         const point = { x, y };
 
         if (this.snake.hasPointOccuped(point)) continue;
@@ -120,11 +127,10 @@ export class GameState {
 
   public generateItem(context: GameContext): void {
     const freeCells = this.calculateFreeCells();
+    const { columnCount, rowCount } = this.board;
+    const totalCells = columnCount * rowCount;
 
-    if (
-      freeCells.length === 0 &&
-      this.snake.Size >= this.config.width * this.config.height
-    ) {
+    if (freeCells.length === 0 && this.snake.Size >= totalCells) {
       this.endGame("You win");
       return;
     }
@@ -156,14 +162,14 @@ export class GameState {
     return false;
   }
 
-  private checkBorderCollision(): boolean {
-    const { width, height } = this.config;
+  private isOutOfBounds(): boolean {
+    const { columnCount, rowCount } = this.board;
     const { x, y } = this.snake.Head.point;
 
-    return x < 0 || x >= width || y < 0 || y >= height;
+    return x < 0 || x >= columnCount || y < 0 || y >= rowCount;
   }
 
-  private checkItemCollision(context: GameContext): void {
+  private handleItemCollision(context: GameContext): void {
     const found = this.items.get(PointToStr(this.snake.Head.point));
     if (!found) return;
     const result = found.onCollide(this, context);
@@ -180,25 +186,25 @@ export class GameState {
     this.snake.update(context);
 
     // Handle snake self collision
-    if (this.config.checkSelfCollision && this.snake.wouldCollideWithSelf()) {
+    if (this.collision.self && this.snake.wouldCollideWithSelf()) {
       if (this.tryToKillSnake("You collided with your body!")) {
         return;
       }
     }
 
     // Handle border collision
-    if (this.checkBorderCollision()) {
+    if (this.isOutOfBounds()) {
       if (
-        this.config.checkBorderCollision &&
+        this.collision.border &&
         this.tryToKillSnake("You collided with the border!")
       ) {
         return;
       }
-      const { width, height } = this.config;
-      this.snake.wrap(width - 1, height - 1);
+      const { columnCount, rowCount } = this.board;
+      this.snake.wrap(columnCount - 1, rowCount - 1);
     }
 
     // Handle item collision
-    this.checkItemCollision(context);
+    this.handleItemCollision(context);
   }
 }

@@ -3,8 +3,8 @@ import { CLIRendererVisitor } from "./rendering/CLIRendererVisitor";
 import { KeyListenerManager } from "./ui/KeyListenerManager";
 import { MainBoardGameUI } from "./ui/MainBoardGameUI";
 import { GameState } from "./game/GameState";
-import type { GameConfig } from "./game/GameConfig";
 import type { SnakeTheme } from "./game/snake/snake.themes";
+import type { SnakeGameConfig } from './SnakeGameConfig';
 
 export class GameController {
   private currentSpeedMultiplier: number = 1;
@@ -20,12 +20,15 @@ export class GameController {
   private onExitHandler?: () => void;
   private loopTimeoutId?: NodeJS.Timeout;
 
-  constructor(snakeTheme: SnakeTheme, screen: blessed.Widgets.Screen, config: GameConfig) {
-    this.baseSpeed = config.initialSpeed;
-    this.gameState = new GameState(config);
-    this.renderer = new CLIRendererVisitor(config);
+  constructor(snakeTheme: SnakeTheme, screen: blessed.Widgets.Screen, config: SnakeGameConfig) {
+    this.baseSpeed = config.game.initialSpeed;
+    this.gameState = new GameState(config.game);
+    this.renderer = new CLIRendererVisitor(
+      config.render.cellCharWidth,
+      config.game.board
+    );
     this.renderer.SnakeTheme = snakeTheme;
-    this.boardUi = new MainBoardGameUI(screen, config);
+    this.boardUi = new MainBoardGameUI(screen, config.game.board, config.render);
     this.boardKeyManager = new KeyListenerManager(this.boardUi.BoardElement);
 
     this.registerControls();

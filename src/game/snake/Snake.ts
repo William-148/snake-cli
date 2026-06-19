@@ -2,12 +2,8 @@ import type { GameVisitor, GameVisitable } from "../../rendering/GameVisitor.ts"
 import { Direction, OppositeDirectionMap } from "../../shared/direction.ts";
 import { PointToStr, type Point } from "../../shared/point.ts";
 import type { GameContext } from "../GameContext.ts";
-import { EffectType, type ActiveEffect } from "../effect.types.ts";
-import {
-  SnakeState,
-  type SnakeConfig,
-  type SnakeSegment,
-} from "./snake.types.ts";
+import { EffectType, type ActiveEffect, type ActiveEffectInfo } from "../effect.types.ts";
+import { SnakeState, type SnakeConfig, type SnakeSegment } from "./snake.types.ts";
 
 export class Snake implements GameVisitable {
   private direction: Direction;
@@ -77,9 +73,7 @@ export class Snake implements GameVisitable {
     };
   }
 
-  public getActiveEffectInfo(
-    gameTime: number,
-  ): { symbol: string; color: string; remainingSeconds: number } | null {
+  public getActiveEffectInfo(gameTime: number): ActiveEffectInfo | null {
     if (!this.activeEffect) return null;
     const { symbol, color, expiresAt } = this.activeEffect;
     return {
@@ -146,8 +140,7 @@ export class Snake implements GameVisitable {
       throw new Error("Limits must be non-negative");
 
     const { x, y } = this.head.point;
-    let oppositeX = x,
-      oppositeY = y;
+    let oppositeX = x, oppositeY = y;
 
     if (x < 0) oppositeX = limitX;
     else if (x > limitX) oppositeX = 0;

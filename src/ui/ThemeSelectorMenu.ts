@@ -1,11 +1,11 @@
 import blessed from "neo-blessed";
 import type { Size } from "../shared/size";
-import { calculateLayoutSizes, type ThemeSelectorLayoutConfig } from "./theme-selector-menu.layout";
+import { calculateThemeSelectorLayout, type ThemeSelectorContentSize } from "./ThemeSelectorMenu.layout";
 
 export type ThemeSelectorMenuOptions = {
   themes: string[];
   screen: blessed.Widgets.Screen;
-  themeSelectorLayoutConfig: ThemeSelectorLayoutConfig;
+  themeSelectorContentSize: ThemeSelectorContentSize;
 }
 
 export class ThemeSelectorMenu {
@@ -17,15 +17,15 @@ export class ThemeSelectorMenu {
   private previewPanel: blessed.Widgets.BoxElement;
 
   constructor(options: ThemeSelectorMenuOptions) {
-    const { themes, screen, themeSelectorLayoutConfig } = options;
-    const sizes = calculateLayoutSizes(themeSelectorLayoutConfig);
+    const { themes, screen, themeSelectorContentSize } = options;
+    const layout = calculateThemeSelectorLayout(themeSelectorContentSize);
 
     this.themes = themes;
     this.screen = screen;
 
-    this.container = this.createContainer(sizes.container);
-    this.list = this.createList(sizes.list);
-    this.previewPanel = this.createPreviewPanel(sizes.list, sizes.preview);
+    this.container = this.createContainer(layout.container);
+    this.list = this.createList(layout.list);
+    this.previewPanel = this.createPreviewPanel(layout.list, layout.preview);
   }
 
   private createContainer(config: Size) {

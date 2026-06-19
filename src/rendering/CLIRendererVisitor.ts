@@ -1,35 +1,24 @@
 import type { GameVisitor } from "./GameVisitor";
+import type { BoardSize } from "../game/GameConfig";
+import { Stats } from "../game/Stats";
 import type { Snake } from "../game/snake/Snake";
 import type { SnakeTheme } from "../game/snake/snake.themes";
 import type { Item } from "../game/items/Item";
 import { EffectType } from "../game/effect.types";
-import { Stats } from "../game/Stats";
-
-export type CLIRendererConfig = {
-  cellWidth: number;
-  width: number;
-  height: number;
-};
 
 export class CLIRendererVisitor implements GameVisitor {
   private grid: string[] = [];
   private colors: string[] = [];
-  private cellWidth: number;
-  private width: number;
-  private height: number;
   private elapsedTime: number;
   private statsContent: string = "";
   private snakeEffectContent: string = "";
   private snakeTheme?: SnakeTheme;
 
-  constructor(config: CLIRendererConfig) {
-    this.grid = Array(config.height * config.width).fill(
-      " ".padEnd(config.cellWidth, " "),
-    );
-    this.colors = Array(config.height * config.width).fill("white");
-    this.cellWidth = config.cellWidth;
-    this.width = config.width;
-    this.height = config.height;
+  constructor(private cellCharWidth: number, private boardSize: BoardSize) {
+    const { columnCount, rowCount } = this.boardSize;
+    const totalCells = columnCount * rowCount;
+    this.grid = Array(totalCells).fill(" ".padEnd(this.cellCharWidth, " "));
+    this.colors = Array(totalCells).fill("white");
     this.elapsedTime = 0;
   }
 
@@ -38,10 +27,10 @@ export class CLIRendererVisitor implements GameVisitor {
   }
 
   clearGrid(): void {
-    this.grid = Array(this.height * this.width).fill(
-      " ".padEnd(this.cellWidth, " "),
-    );
-    this.colors = Array(this.height * this.width).fill("white");
+    const { columnCount, rowCount } = this.boardSize;
+    const totalCells = columnCount * rowCount;
+    this.grid = Array(totalCells).fill(" ".padEnd(this.cellCharWidth, " "));
+    this.colors = Array(totalCells).fill("white");
     this.statsContent = "";
   }
 
@@ -51,21 +40,18 @@ export class CLIRendererVisitor implements GameVisitor {
   }
 
   private fixedCharSize(char: string): string {
-    return char.length > this.cellWidth
-      ? char.slice(0, this.cellWidth)
-      : char.padEnd(this.cellWidth, " ");
+    return char.length > this.cellCharWidth
+      ? char.slice(0, this.cellCharWidth)
+      : char.padEnd(this.cellCharWidth, " ");
   }
 
-  private drawAt(
-    x: number,
-    y: number,
-    char: string,
-    color: string = "white",
-  ): void {
-    if (y >= 0 && y < this.height && x >= 0 && x < this.width) {
-      const index = y * this.width + x;
-      this.grid[index] =
-        char.length === this.cellWidth ? char : this.fixedCharSize(char);
+  private drawAt(x: number, y: number, char: string, color: string = "white"): void {
+    const { columnCount, rowCount } = this.boardSize;
+    if (y >= 0 && y < rowCount && x >= 0 && x < columnCount) {
+      const index = y * columnCount + x;
+      this.grid[index] = (char.length === this.cellCharWidth)
+        ? char
+        : this.fixedCharSize(char);
       this.colors[index] = color;
     }
   }
@@ -90,7 +76,7 @@ export class CLIRendererVisitor implements GameVisitor {
     this.drawAt(point.x, point.y, this.snakeTheme.head[direction], snakeColor);
 
     // Snake
-    const effectInfo = s?.getActiveEffectInfo(this.elapsedTime);
+    const effectInfo = s.getActiveEffectInfo(this.elapsedTime);
     if (!effectInfo) {
       this.snakeEffectContent = "";
       return;
@@ -109,15 +95,16 @@ export class CLIRendererVisitor implements GameVisitor {
     // let stats = '{green-fg}Stats{/green-fg}\n';
     let stats = "";
     for (const [_, value] of s.Items) {
-      stats += `{${value.color}-fg}${value.label} {/${value.color}-fg}${value.count} \n`;
+      stats += `{${value.color}-fg}${value.symbol} {/${value.color}-fg}${value.count} \n`;
     }
     this.statsContent = stats;
   }
 
   private generateBoardContent(): string {
+    const { columnCount, rowCount } = this.boardSize;
     let content = "";
-    const arrayLength = this.width * this.height;
-    const colLength = this.width;
+    const arrayLength = columnCount * rowCount;
+    const colLength = columnCount;
     let colCount = 0;
 
     for (let i = 0; i < arrayLength; i++) {

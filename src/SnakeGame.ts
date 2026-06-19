@@ -2,17 +2,18 @@ import { DefaultSnakeTheme, type SnakeTheme } from "./game/snake/snake.themes";
 import { MainMenu } from "./ui/MainMenu";
 import { Screen } from "./ui/screen";
 import { GameController } from "./GameController";
-import { DefaultConfig, type GameConfig } from "./game/GameConfig";
+import { type GameConfig } from "./game/GameConfig";
 import { ThemeSelectorController } from "./ThemeSelectorController";
+import { DefaultSnakeGameConfig, type SnakeGameConfig } from "./SnakeGameConfig";
 
 export class SnakeGame {
-  private config: GameConfig;
+  private config: SnakeGameConfig;
   private mainMenu: MainMenu;
   private selectedTheme: SnakeTheme = DefaultSnakeTheme;
   private themeSelector?: ThemeSelectorController;
 
   constructor() {
-    this.config = { ...DefaultConfig }
+    this.config = { ...DefaultSnakeGameConfig }
     this.mainMenu = new MainMenu(
       ["Start Game", "Select Snake Theme", "Exit"],
       Screen
@@ -41,7 +42,7 @@ export class SnakeGame {
 
   private getThemeSelector(): ThemeSelectorController {
     if (this.themeSelector) return this.themeSelector;
-    this.themeSelector = new ThemeSelectorController(this.config.cellWidth, Screen)
+    this.themeSelector = new ThemeSelectorController(this.config.render, Screen)
       .onSelect((selected) => {
         this.themeSelector?.close();
         this.selectedTheme = selected;

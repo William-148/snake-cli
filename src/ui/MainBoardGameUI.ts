@@ -1,25 +1,24 @@
 import blessed from 'neo-blessed';
-
-export interface BoardUIConfig {
-  cellWidth: number;
-  width: number;
-  height: number;
-}
-
-type LayoutConfig = {
-  boardWidth: number;
-  boardHeight: number;
-  sidebarWidth: number;
-}
+import type { Size } from '../shared/size';
+import { calculateMainBoardLayout } from './MainBoardGameUI.layout';
+import type { MessageType } from './ui.constants';
+import type { RenderingConfig } from '../SnakeGameConfig';
+import type { BoardSize } from '../game/GameConfig';
 
 type OverlayOptions = {
   title?: string;
   content?: string;
   footer?: string;
-  type?: 'info' | 'warning' | 'error' | 'success';
+  type?: MessageType;
 }
 
-const OverlayColors = {
+type MessageColors = {
+  border: string;
+  title: string;
+  footer: string;
+}
+
+const MessageTypeColors: Record<MessageType, MessageColors> = {
   info: { border: 'cyan', title: 'blue', footer: 'cyan' },
   warning: { border: 'magenta', title: 'magenta', footer: 'gray' },
   error: { border: 'red', title: 'red', footer: 'cyan' },
@@ -27,59 +26,70 @@ const OverlayColors = {
 }
 
 export class MainBoardGameUI {
-  private container: blessed.Widgets.BoxElement;
-  private board: blessed.Widgets.BoxElement;
-  private statsBox: blessed.Widgets.BoxElement;
+  private screenContainer: blessed.Widgets.BoxElement;
+  private boardView: blessed.Widgets.BoxElement;
+  private statsView: blessed.Widgets.BoxElement;
   private overlay: blessed.Widgets.BoxElement | null = null;
-  private config: BoardUIConfig;
-  private layoutConfig: LayoutConfig;
 
-  constructor(private screen: blessed.Widgets.Screen, config: BoardUIConfig) {
-    this.config = config;
-    this.layoutConfig = this.createLayoutConfig();
-    this.container = this.createContainer();
-    this.board = this.createBoard();
-    this.statsBox = this.createStatsBox();
-    this.screen.append(this.container);
+  constructor(
+    private screen: blessed.Widgets.Screen,
+    boardSize: BoardSize,
+    renderConfig: RenderingConfig
+  ) {
+    const layout = calculateMainBoardLayout(boardSize, renderConfig);
+    this.screenContainer = this.createScreenContainer(layout.container);
+    this.boardView = this.createBoardView(layout.boardView);
+    this.statsView = this.createStatsView(
+      layout.boardView.width,
+      layout.statsView
+    );
+    this.screen.append(this.screenContainer);
   }
 
-  get BoardElement() { return this.board; }
+  get BoardElement() { return this.boardView; }
 
   update(): void { this.screen.render(); }
 
   close(): void {
-    this.screen.remove(this.container);
+    this.screen.remove(this.screenContainer);
     this.screen.render();
   }
 
-  private createLayoutConfig(): LayoutConfig {
-    return {
-      boardWidth: this.config.width * this.config.cellWidth + 2,
-      boardHeight: this.config.height + 2,
-      sidebarWidth: 12
-    }
+  addBoardContent(content: string): void {
+    this.boardView.setContent(content);
   }
 
-  private createContainer(): blessed.Widgets.BoxElement {
-    const { boardWidth, boardHeight, sidebarWidth } = this.layoutConfig;
+  addStatsContent(content: string): void {
+    this.statsView.setContent(content);
+  }
+
+  hideOverlay(): void {
+    if (!this.overlay) return;
+    this.screenContainer.remove(this.overlay);
+    this.overlay = null;
+    this.screen.render();
+  }
+
+  private createScreenContainer(containerSize: Size): blessed.Widgets.BoxElement {
+    const { width, height } = containerSize;
 
     return blessed.box({
       top: 'center',
       left: 'center',
-      width: boardWidth + sidebarWidth + 1,
-      height: boardHeight
+      width,
+      height
     });
   }
 
-  private createStatsBox(): blessed.Widgets.BoxElement {
-    const { boardWidth, boardHeight, sidebarWidth } = this.layoutConfig;
+  private createStatsView(boardViewWidth: number, statsViewSize: Size): blessed.Widgets.BoxElement {
+    const { width, height } = statsViewSize;
 
     return blessed.box({
-      parent: this.container,
+      parent: this.screenContainer,
       top: 0,
-      left: boardWidth,
-      width: sidebarWidth,
-      height: boardHeight,
+      left: boardViewWidth,
+      width,
+      height,
       border: { type: 'bg' },
       tags: true,
       // style: {
@@ -88,18 +98,18 @@ export class MainBoardGameUI {
     });
   }
 
-  private createBoard(): blessed.Widgets.BoxElement {
-    const { boardWidth, boardHeight } = this.layoutConfig;
+  private createBoardView(boardViewSize: Size): blessed.Widgets.BoxElement {
+    const { width, height } = boardViewSize;
 
     return blessed.box({
-      parent: this.container,
+      parent: this.screenContainer,
       top: 0,
       left: 0,
-      width: boardWidth,
-      height: boardHeight,
+      width,
+      height,
       fullUnicode: true,
       tags: true,
-      border: { type: 'bg' },
+      border: { type: 'bg', ch: 'X' },
       style: {
         fg: 'white',
         border: { bg: 'gray' }
@@ -107,9 +117,7 @@ export class MainBoardGameUI {
     });
   }
 
-  showOverlay(options: OverlayOptions): void {
-    if (this.overlay) this.container.remove(this.overlay);
-    const colors = OverlayColors[options.type ?? 'info'];
+  private generateMessageOverlay(options: OverlayOptions, colors: MessageColors): string {
     const title = options.title
       ? `{bold}{${colors.title}-fg}${options.title}{/${colors.title}-fg}{/bold}\n\n`
       : "";
@@ -117,13 +125,20 @@ export class MainBoardGameUI {
       ? `\n\n{${colors.footer}-fg}${options.footer}{/${colors.footer}-fg}`
       : "";
 
+    return title + (options.content ?? "") + footer;
+  }
+
+  public showOverlay(options: OverlayOptions): void {
+    if (this.overlay) this.screenContainer.remove(this.overlay);
+    const colors = MessageTypeColors[options.type ?? 'info'];
+
     this.overlay = blessed.box({
-      parent: this.container,
+      parent: this.screenContainer,
       top: 'center',
       left: 'center',
       width: 40,
       height: 9,
-      content: title + (options.content ?? "") + footer,
+      content: this.generateMessageOverlay(options, colors),
       align: 'center',
       valign: 'middle',
       border: { type: 'line' },
@@ -132,22 +147,6 @@ export class MainBoardGameUI {
     });
 
     this.screen.render();
-  }
-
-  addBoardContent(content: string): void {
-    this.board.setContent(content);
-  }
-
-  addStatsContent(content: string): void {
-    this.statsBox.setContent(content);
-  }
-
-  hideOverlay(): void {
-    if (this.overlay) {
-      this.container.remove(this.overlay);
-      this.overlay = null;
-      this.screen.render();
-    }
   }
 
 }
