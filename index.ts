@@ -7,3 +7,4 @@ Screen.key(["q", "C-c"], function (_, __) {
 });
 
 new SnakeGame().start();
+

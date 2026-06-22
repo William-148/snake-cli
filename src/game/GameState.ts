@@ -1,14 +1,14 @@
 import type { BoardSize, CollisionConfig, GameConfig } from "./GameConfig";
 import type { GameContext } from "./GameContext";
-import { Snake } from "./snake/Snake";
-import { Item } from "./items/Item";
 import { Direction, DirectionMap } from "../shared/direction";
 import { PointToStr, type Point } from "../shared/point";
-import { Stats } from "./Stats";
 import { CollisionResult } from "./collision.types";
+import { Snake } from "./snake/Snake";
 import { ItemFactory } from "./items/ItemFactory";
+import { Item } from "./items/Item";
 import { ItemCategory } from "./items/item.types";
-import type { GameVisitable } from "../rendering/GameVisitor";
+import { Stats } from "./Stats";
+import { type GameVisitable } from "./GameVisitor";
 
 export class GameState {
   private snake: Snake;

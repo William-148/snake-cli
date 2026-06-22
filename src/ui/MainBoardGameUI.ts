@@ -32,9 +32,9 @@ export class MainBoardGameUI {
   private overlay: blessed.Widgets.BoxElement | null = null;
 
   constructor(
-    private screen: blessed.Widgets.Screen,
     boardSize: BoardSize,
-    renderConfig: RenderingConfig
+    renderConfig: RenderingConfig,
+    private screen: blessed.Widgets.Screen
   ) {
     const layout = calculateMainBoardLayout(boardSize, renderConfig);
     this.screenContainer = this.createScreenContainer(layout.container);
@@ -46,7 +46,7 @@ export class MainBoardGameUI {
     this.screen.append(this.screenContainer);
   }
 
-  get BoardElement() { return this.boardView; }
+  get boardElement() { return this.boardView; }
 
   update(): void { this.screen.render(); }
 

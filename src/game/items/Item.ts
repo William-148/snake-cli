@@ -1,12 +1,9 @@
-import type {
-  GameVisitor,
-  GameVisitable,
-} from "../../rendering/GameVisitor.ts";
 import type { Point } from "../../shared/point.ts";
-import { CollisionResult, type Collidable } from "../collision.types.ts";
-import { EffectType } from "../effect.types.ts";
+import type { GameVisitor, GameVisitable } from "../GameVisitor.ts";
 import type { GameState } from "../GameState.ts";
 import type { GameContext } from "../GameContext.ts";
+import { CollisionResult, type Collidable } from "../collision.types.ts";
+import { EffectType } from "../effect.types.ts";
 import {
   Colors,
   ItemCategory,
@@ -24,12 +21,8 @@ export abstract class Item implements GameVisitable, Collidable {
 
   abstract getAppearance(elapsedTime: number): ItemAppearance;
 
-  get Point() {
-    return this.point;
-  }
-  get Category() {
-    return ItemCategoryMap[this.Id];
-  }
+  get Point() { return this.point; }
+  get Category() { return ItemCategoryMap[this.Id]; }
 
   public hasCategory(category: ItemCategory): boolean {
     return ItemCategoryMap[this.Id] === category;
@@ -65,10 +58,7 @@ export class Wall extends Item {
   override Color: string = "white";
   private activationDelay = 5000;
 
-  constructor(
-    point: Point,
-    protected createdAt: number,
-  ) {
+  constructor(point: Point, protected createdAt: number) {
     super(point);
     const variant =
       Wall.Variants[Math.floor(Math.random() * Wall.Variants.length)];

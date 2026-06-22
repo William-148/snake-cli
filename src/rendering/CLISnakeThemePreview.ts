@@ -13,12 +13,14 @@ export type CLISnakeThemePreviewOptions = {
 
 export class CLISnakeThemePreview {
   private snake: Snake;
-  private renderer: CLIRendererVisitor;
+  private cellCharWidth: number;
+  private boardSize: BoardSize;
 
   constructor(options: CLISnakeThemePreviewOptions) {
     const { snakeInitPosition, cellCharWidth, boardSize } = options;
     this.snake = this.createPreviewSnake(snakeInitPosition);
-    this.renderer = new CLIRendererVisitor(cellCharWidth, boardSize);
+    this.cellCharWidth = cellCharWidth;
+    this.boardSize = boardSize;
   }
 
   private createPreviewSnake(initPosition: Point): Snake {
@@ -39,10 +41,18 @@ export class CLISnakeThemePreview {
     return snake;
   }
 
-  render(theme: SnakeTheme): string {
-    this.renderer.SnakeTheme = theme;
-    this.renderer.beginFrame(0);
-    this.snake.accept(this.renderer);
-    return this.renderer.render().board;
+  render(snakeTheme: SnakeTheme): string {
+    const renderer = new CLIRendererVisitor(
+      snakeTheme,
+      this.cellCharWidth,
+      this.boardSize
+    );
+
+    const { board } = renderer.render(
+      [this.snake],
+      { elapsedTime: 0 }
+    );
+
+    return board;
   }
 }

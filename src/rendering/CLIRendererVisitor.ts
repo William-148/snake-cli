@@ -1,42 +1,45 @@
-import type { GameVisitor } from "./GameVisitor";
 import type { BoardSize } from "../game/GameConfig";
+import type { GameVisitable, GameVisitor } from "../game/GameVisitor";
 import { Stats } from "../game/Stats";
 import type { Snake } from "../game/snake/Snake";
 import type { SnakeTheme } from "../game/snake/snake.themes";
 import type { Item } from "../game/items/Item";
 import { EffectType } from "../game/effect.types";
+import type { Point } from "../shared/point";
+
+type RenderContext = { elapsedTime: number; };
+type RenderResult = { board: string; stats: string; };
+
+function addColor(target: string, color: string) {
+  return `{${color}-fg}${target}{/${color}-fg}`;
+}
 
 export class CLIRendererVisitor implements GameVisitor {
-  private grid: string[] = [];
-  private colors: string[] = [];
-  private elapsedTime: number;
+  private grid: string[];
+  private elapsedTime: number = 0;
   private statsContent: string = "";
   private snakeEffectContent: string = "";
-  private snakeTheme?: SnakeTheme;
 
-  constructor(private cellCharWidth: number, private boardSize: BoardSize) {
-    const { columnCount, rowCount } = this.boardSize;
-    const totalCells = columnCount * rowCount;
-    this.grid = Array(totalCells).fill(" ".padEnd(this.cellCharWidth, " "));
-    this.colors = Array(totalCells).fill("white");
-    this.elapsedTime = 0;
+  constructor(
+    private readonly snakeTheme: SnakeTheme,
+    private readonly cellCharWidth: number,
+    private readonly boardSize: BoardSize
+  ) {
+    this.grid = this.generateGrid();
   }
 
-  set SnakeTheme(theme: SnakeTheme) {
-    this.snakeTheme = theme;
-  }
-
-  clearGrid(): void {
+  private generateGrid(): string[] {
     const { columnCount, rowCount } = this.boardSize;
     const totalCells = columnCount * rowCount;
-    this.grid = Array(totalCells).fill(" ".padEnd(this.cellCharWidth, " "));
-    this.colors = Array(totalCells).fill("white");
+    const emptyChar = " ".padEnd(this.cellCharWidth, " ");
+    return Array(totalCells).fill(emptyChar);
+  }
+
+  private reset(elapsedTime: number): void {
+    this.grid = this.generateGrid();
     this.statsContent = "";
-  }
-
-  beginFrame(elapsedTime: number): void {
+    this.snakeEffectContent = "";
     this.elapsedTime = elapsedTime;
-    this.clearGrid();
   }
 
   private fixedCharSize(char: string): string {
@@ -45,61 +48,64 @@ export class CLIRendererVisitor implements GameVisitor {
       : char.padEnd(this.cellCharWidth, " ");
   }
 
-  private drawAt(x: number, y: number, char: string, color: string = "white"): void {
+  private drawAt(point: Point, char: string, color: string = "white"): void {
     const { columnCount, rowCount } = this.boardSize;
+    const { x, y } = point;
+
     if (y >= 0 && y < rowCount && x >= 0 && x < columnCount) {
       const index = y * columnCount + x;
-      this.grid[index] = (char.length === this.cellCharWidth)
-        ? char
-        : this.fixedCharSize(char);
-      this.colors[index] = color;
+      this.grid[index] = addColor(
+        (char.length === this.cellCharWidth) ? char : this.fixedCharSize(char),
+        color
+      );
     }
   }
 
   visitSnake(s: Snake): void {
-    if (!this.snakeTheme) {
-      throw new Error("SnakeTheme must be set before rendering");
-    }
     const snakeColor = s.hasEffect(EffectType.Star)
       ? ["yellow", "red", "cyan", "green"][Math.floor(Date.now() / 100) % 4]
       : "blue";
 
     for (const { point, direction } of s.Body) {
-      this.drawAt(
-        point.x,
-        point.y,
-        this.snakeTheme.body[direction],
-        snakeColor,
-      );
+      this.drawAt(point, this.snakeTheme.body[direction], snakeColor);
     }
     const { point, direction } = s.Head;
-    this.drawAt(point.x, point.y, this.snakeTheme.head[direction], snakeColor);
+    this.drawAt(point, this.snakeTheme.head[direction], snakeColor);
 
     // Snake
     const effectInfo = s.getActiveEffectInfo(this.elapsedTime);
-    if (!effectInfo) {
-      this.snakeEffectContent = "";
-      return;
-    }
-    const { color, symbol: label, remainingSeconds } = effectInfo;
-    this.snakeEffectContent = `{${color}-fg}${label}{/${color}-fg} ${remainingSeconds}s`;
+    this.snakeEffectContent = "";
+    if (!effectInfo) return;
+    const { color, symbol, remainingSeconds } = effectInfo;
+    this.snakeEffectContent = `${addColor(symbol, color)} ${remainingSeconds}s`;
   }
 
   visitItem(i: Item): void {
-    const { x, y } = i.Point;
     const { symbol: label, color } = i.getAppearance(this.elapsedTime);
-    this.drawAt(x, y, label, color);
+    this.drawAt(i.Point, label, color);
   }
 
   visitStats(s: Stats): void {
     // let stats = '{green-fg}Stats{/green-fg}\n';
     let stats = "";
     for (const [_, value] of s.Items) {
-      stats += `{${value.color}-fg}${value.symbol} {/${value.color}-fg}${value.count} \n`;
+      stats += `${addColor(value.symbol, value.color)} ${value.count} \n`;
     }
     this.statsContent = stats;
   }
-
+  /*
+  const parts: string[] = new Array(this.grid.length + rows);
+  
+  let j = 0;
+  
+  for (...) {
+    parts[j++] = this.grid[i];
+  
+    if (...) parts[j++] = "\n";
+  }
+  
+  return parts.join("");
+  */
   private generateBoardContent(): string {
     const { columnCount, rowCount } = this.boardSize;
     let content = "";
@@ -108,9 +114,7 @@ export class CLIRendererVisitor implements GameVisitor {
     let colCount = 0;
 
     for (let i = 0; i < arrayLength; i++) {
-      const char = this.grid[i];
-      const color = this.colors[i];
-      content += `{${color}-fg}${char}{/${color}-fg}`;
+      content += this.grid[i];
 
       colCount++;
       if (colCount === colLength) {
@@ -121,10 +125,14 @@ export class CLIRendererVisitor implements GameVisitor {
     return content;
   }
 
-  render(): { board: string; stats: string } {
+  public render(drawableElements: GameVisitable[], context: RenderContext): RenderResult {
+    this.reset(context.elapsedTime);
+
+    for (const i of drawableElements) i.accept(this);
+
     return {
       board: this.generateBoardContent(),
       stats: this.statsContent + "\n\n" + this.snakeEffectContent,
-    };
+    }
   }
 }

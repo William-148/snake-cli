@@ -1,6 +1,6 @@
-import type { GameVisitor, GameVisitable } from "../rendering/GameVisitor";
 import type { Item } from "./items/Item";
 import type { ItemId } from "./items/item.types";
+import type { GameVisitor, GameVisitable } from "./GameVisitor";
 
 export type ItemStat = {
   symbol: string;
