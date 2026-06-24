@@ -1,9 +1,9 @@
-import { DefaultSnakeTheme, type SnakeTheme } from "./game/snake/snake.themes";
+import { DefaultSnakeTheme, type SnakeTheme } from "./ui/snake.themes";
 import { MainMenu } from "./ui/MainMenu";
 import { Screen } from "./ui/screen";
 import { ThemeSelectorController } from "./ThemeSelectorController";
 import { DefaultSnakeGameConfig, type SnakeGameConfig } from "./SnakeGameConfig";
-import { GameSession } from "./GameSession";
+import { GameRunner } from "./GameRunner";
 
 export class SnakeGame {
   private config: SnakeGameConfig;
@@ -32,7 +32,12 @@ export class SnakeGame {
 
   private initGame(): void {
     this.mainMenu.hide();
-    const game = new GameSession(this.selectedTheme, Screen, this.config);
+    const game = new GameRunner({
+      snakeTheme: this.selectedTheme,
+      screen: Screen,
+      config: this.config
+    });
+
     game.onExit(() => {
       game.destroy();
       this.mainMenu.show();

@@ -1,8 +1,8 @@
 import blessed from "neo-blessed";
-import { SnakeThemes, type SnakeTheme } from "./game/snake/snake.themes";
-import { CLISnakeThemePreview } from "./rendering/CLISnakeThemePreview";
-import { ThemeSelectorMenu } from "./ui/ThemeSelectorMenu";
-import { type ThemeSelectorContentSize } from "./ui/ThemeSelectorMenu.layout";
+import { SnakeThemes, type SnakeTheme } from "./ui/snake.themes";
+import { SnakeThemePreviewRenderer } from "./ui/renderer/SnakeThemePreviewRenderer";
+import { ThemeSelectorMenu } from "./ui/theme-selector/ThemeSelectorMenu";
+import { type ThemeSelectorContentSize } from "./ui/theme-selector/ThemeSelectorMenu.layout";
 import type { RenderingConfig } from "./SnakeGameConfig";
 
 export const THEME_SELECTOR_LAYOUT: ThemeSelectorContentSize = {
@@ -11,11 +11,11 @@ export const THEME_SELECTOR_LAYOUT: ThemeSelectorContentSize = {
   contentSharedHeight: 15
 };
 
-const SNAKE_INITIAL_POSITION = { x: 11, y: 9 };
+const SNAKE_INITIAL_POSITION = { x: 11, y: 6 };
 
 export class ThemeSelectorController {
   private themeSelectorMenu: ThemeSelectorMenu;
-  private themePreview: CLISnakeThemePreview;
+  private themePreview: SnakeThemePreviewRenderer;
 
   constructor(renderConfig: RenderingConfig, screen: blessed.Widgets.Screen) {
     this.themeSelectorMenu = new ThemeSelectorMenu({
@@ -29,8 +29,8 @@ export class ThemeSelectorController {
     this.registerFocusListener();
   }
 
-  private createThemePreview(cellCharWidth: number): CLISnakeThemePreview {
-    return new CLISnakeThemePreview({
+  private createThemePreview(cellCharWidth: number): SnakeThemePreviewRenderer {
+    return new SnakeThemePreviewRenderer({
       snakeInitPosition: SNAKE_INITIAL_POSITION,
       cellCharWidth,
       boardSize: {

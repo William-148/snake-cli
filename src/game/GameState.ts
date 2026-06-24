@@ -1,8 +1,7 @@
 import type { BoardSize, CollisionConfig, GameConfig } from "./GameConfig";
 import type { GameContext } from "./GameContext";
-import { Direction, DirectionMap } from "../shared/direction";
-import { PointToStr, type Point } from "../shared/point";
-import { CollisionResult } from "./collision.types";
+import { Direction } from "../shared/direction";
+import { pointToStr, type Point } from "../shared/point";
 import { Snake } from "./snake/Snake";
 import { ItemFactory } from "./items/ItemFactory";
 import { Item } from "./items/Item";
@@ -11,16 +10,16 @@ import { Stats } from "./Stats";
 import { type GameVisitable } from "./GameVisitor";
 
 export class GameState {
-  private snake: Snake;
+  public snake: Snake;
+  public stats: Stats;
   private items: Map<string, Item>;
-  private stats: Stats;
   private itemFactory: ItemFactory;
   private board: BoardSize;
   private collision: CollisionConfig;
   private defaultSnakeLength: number;
 
-  private isGameOver: boolean = false;
-  private gameOverMessage?: string;
+  private _isGameOver: boolean = false;
+  private _gameOverMessage?: string;
   private directionBuffer: Direction[];
 
   constructor(config: GameConfig) {
@@ -38,19 +37,14 @@ export class GameState {
     this.createDefaultItem();
   }
 
-  set NextDirection(key: string) {
-    const direction = DirectionMap[key];
-    if (this.isGameOver || direction === undefined) return;
-    this.directionBuffer.unshift(direction);
+  set nextDirection(nextDirection: Direction) {
+    if (this._isGameOver) return;
+    this.directionBuffer.unshift(nextDirection);
   }
 
-  get Snake() { return this.snake; }
-  get Items() { return this.items; }
-  get Stats() { return this.stats; }
-  get IsGameOver(): boolean { return this.isGameOver; }
-  get GameOverMessage(): string | undefined { return this.gameOverMessage; }
-
-  get DrawableElements(): GameVisitable[] {
+  get isGameOver(): boolean { return this._isGameOver; }
+  get gameOverMessage(): string | undefined { return this._gameOverMessage; }
+  get drawableElements(): GameVisitable[] {
     return [
       this.snake,
       ...this.items.values(),
@@ -59,19 +53,19 @@ export class GameState {
   }
 
   public reset(): void {
-    this.isGameOver = false;
+    this._isGameOver = false;
     this.directionBuffer = [];
     this.items = new Map();
     this.stats = new Stats();
     this.itemFactory = new ItemFactory();
-    this.gameOverMessage = "";
+    this._gameOverMessage = "";
     this.snake = this.createDefaultSnake();
     this.createDefaultItem();
   }
 
   public endGame(message: string): void {
-    this.isGameOver = true;
-    this.gameOverMessage = message;
+    this._isGameOver = true;
+    this._gameOverMessage = message;
   }
 
   private createDefaultSnake(): Snake {
@@ -94,9 +88,9 @@ export class GameState {
       const randomY = Math.floor(Math.random() * rowCount);
 
       point = { x: randomX, y: randomY };
-    } while (this.snake.hasPointOccuped(point));
+    } while (this.snake.hasPointOccupied(point));
 
-    this.items.set(PointToStr(point), this.itemFactory.createFood(point));
+    this.items.set(pointToStr(point), this.itemFactory.createFood(point));
   }
 
   private calculateFreeCells(): Point[] {
@@ -107,8 +101,8 @@ export class GameState {
       for (let x = 0; x < columnCount; x++) {
         const point = { x, y };
 
-        if (this.snake.hasPointOccuped(point)) continue;
-        if (this.items.has(PointToStr(point))) continue;
+        if (this.snake.hasPointOccupied(point)) continue;
+        if (this.items.has(pointToStr(point))) continue;
 
         freeCells.push(point);
       }
@@ -125,12 +119,16 @@ export class GameState {
     return false;
   }
 
+  public removeItem(point: Point): void {
+    this.items.delete(pointToStr(point));
+  }
+
   public generateItem(context: GameContext): void {
     const freeCells = this.calculateFreeCells();
     const { columnCount, rowCount } = this.board;
     const totalCells = columnCount * rowCount;
 
-    if (freeCells.length === 0 && this.snake.Size >= totalCells) {
+    if (freeCells.length === 0 && this.snake.length >= totalCells) {
       this.endGame("You win");
       return;
     }
@@ -143,14 +141,13 @@ export class GameState {
 
       if (!point) continue;
 
-      const item =
-        i === 0
-          ? this.itemFactory.createFood(point)
-          : this.itemFactory.createRandom(point, context.elapsedTime);
+      const item = (i === 0)
+        ? this.itemFactory.createFood(point)
+        : this.itemFactory.createRandom(point, context.elapsedTime);
       if (item.hasCategory(ItemCategory.PowerUp) && this.hasPowerUpItem()) {
         continue;
       }
-      this.items.set(PointToStr(point), item);
+      this.items.set(pointToStr(point), item);
     }
   }
 
@@ -164,25 +161,23 @@ export class GameState {
 
   private isOutOfBounds(): boolean {
     const { columnCount, rowCount } = this.board;
-    const { x, y } = this.snake.Head.point;
+    const { x, y } = this.snake.head.point;
 
     return x < 0 || x >= columnCount || y < 0 || y >= rowCount;
   }
 
   private handleItemCollision(context: GameContext): void {
-    const found = this.items.get(PointToStr(this.snake.Head.point));
+    const headPoint = this.snake.head.point;
+    const found = this.items.get(pointToStr(headPoint));
     if (!found) return;
-    const result = found.onCollide(this, context);
-    if (result === CollisionResult.Consume) {
-      this.items.delete(PointToStr(found.Point));
-    }
+    found.onCollide(this, context);
   }
 
   public update(context: GameContext): void {
-    if (this.isGameOver) return;
+    if (this._isGameOver) return;
 
     const direction = this.directionBuffer.pop();
-    if (direction !== undefined) this.snake.Direction = direction;
+    if (direction !== undefined) this.snake.direction = direction;
     this.snake.update(context);
 
     // Handle snake self collision

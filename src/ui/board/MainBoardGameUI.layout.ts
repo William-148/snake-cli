@@ -1,7 +1,7 @@
-import { BOX_BORDER_SIZE } from './ui.constants';
-import type { Size } from '../shared/size';
-import type { BoardSize } from '../game/GameConfig';
-import type { RenderingConfig } from '../SnakeGameConfig';
+import type { Size } from '../../shared/size';
+import type { BoardSize } from '../../game/GameConfig';
+import type { RenderingConfig } from '../../SnakeGameConfig';
+import { BOX_BORDER_SIZE } from '../ui.constants';
 
 export type MainBoardLayout = {
   container: Size;
@@ -32,4 +32,3 @@ export function calculateMainBoardLayout(boardSize: BoardSize, renderConfig: Ren
 
   return { container, boardView, statsView };
 }
-

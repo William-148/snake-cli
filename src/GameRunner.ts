@@ -1,26 +1,41 @@
 import blessed from 'neo-blessed';
-import { type SnakeTheme } from "./game/snake/snake.themes";
-import { CLIRendererVisitor } from './rendering/CLIRendererVisitor';
+import { Direction } from './shared/direction';
+import { type SnakeTheme } from "./ui/snake.themes";
+import { GameViewCLIRenderer } from './ui/renderer/GameViewCLIRenderer';
 import { KeyListenerManager } from './ui/KeyListenerManager';
-import { MainBoardGameUI } from './ui/MainBoardGameUI';
-import { GameController, type GameTickEvent } from "./GameController";
+import { MainBoardGameUI } from './ui/board/MainBoardGameUI';
+import { GameController, type GameTickEvent } from "./game/GameController";
 import { type SnakeGameConfig } from "./SnakeGameConfig";
 
-export class GameSession {
+const MOVEMENT_KEYS = ["up", "down", "left", "right"];
+export const KeyToDirection: Record<string, Direction> = {
+  up: Direction.Up,
+  down: Direction.Down,
+  left: Direction.Left,
+  right: Direction.Right,
+};
+
+export type GameRunnerOptions = {
+  snakeTheme: SnakeTheme;
+  screen: blessed.Widgets.Screen;
+  config: SnakeGameConfig;
+}
+
+export class GameRunner {
   private boardUi: MainBoardGameUI;
   private boardKeyManager: KeyListenerManager;
   private gameController: GameController;
-  private renderer: CLIRendererVisitor;
+  private renderer: GameViewCLIRenderer;
 
   private onExitHandler?: () => void;
 
-  constructor(snakeTheme: SnakeTheme, screen: blessed.Widgets.Screen, config: SnakeGameConfig) {
+  constructor({ snakeTheme, screen, config }: GameRunnerOptions) {
     const { game, render } = config;
 
     this.boardUi = new MainBoardGameUI(game.board, render, screen);
     this.boardKeyManager = new KeyListenerManager(this.boardUi.boardElement);
 
-    this.renderer = new CLIRendererVisitor(snakeTheme, render.cellCharWidth, game.board);
+    this.renderer = new GameViewCLIRenderer(snakeTheme, render.cellCharWidth, game.board);
     this.gameController = new GameController(game)
       .on({
         gameTick: this.renderFrame.bind(this),
@@ -34,8 +49,11 @@ export class GameSession {
   }
 
   private registerControls(): void {
-    this.boardKeyManager.register(["up", "down", "left", "right"], (_, key) => {
-      this.gameController.Movement = key.name;
+    this.boardKeyManager.register(MOVEMENT_KEYS, (_, key) => {
+      const direction = KeyToDirection[key.name];
+      if (direction !== undefined) {
+        this.gameController.movement = direction;
+      }
     });
 
     this.boardKeyManager.register(["p", "P"], (_, __) => {
@@ -57,13 +75,11 @@ export class GameSession {
   }
 
   private renderFrame({ elapsedTime, drawableElements }: GameTickEvent): void {
-    const { board, stats } = this.renderer.render(
+    const renderedContent = this.renderer.render(
       drawableElements,
       { elapsedTime }
     );
-
-    this.boardUi.addBoardContent(board);
-    this.boardUi.addStatsContent(stats);
+    this.boardUi.addContent(renderedContent);
     this.boardUi.update();
   }
 

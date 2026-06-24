@@ -5,13 +5,6 @@ export enum Direction {
   Left
 }
 
-export const DirectionMap: Record<string, Direction> = {
-  up: Direction.Up,
-  down: Direction.Down,
-  left: Direction.Left,
-  right: Direction.Right,
-};
-
 export const OppositeDirectionMap: Record<Direction, Direction> = {
   [Direction.Up]: Direction.Down,
   [Direction.Down]: Direction.Up,

@@ -1,5 +1,5 @@
 import blessed from "neo-blessed";
-import type { Size } from "../shared/size";
+import type { Size } from "../../shared/size";
 import { calculateThemeSelectorLayout, type ThemeSelectorContentSize } from "./ThemeSelectorMenu.layout";
 
 export type ThemeSelectorMenuOptions = {

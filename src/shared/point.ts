@@ -3,6 +3,10 @@ export type Point = {
   y: number;
 }
 
-export function PointToStr(p: Point): string {
+export function pointToStr(p: Point): string {
   return `${p.x}-${p.y}`
+}
+
+export function pointToIndex(p: Point, width: number): number {
+  return p.y * width + p.x;
 }

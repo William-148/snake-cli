@@ -22,15 +22,15 @@ export class Stats implements GameVisitable {
   get Items() { return this.items; }
 
   public record(item: Item) {
-    const counter = this.items.get(item.Id);
+    const counter = this.items.get(item.id);
     if (counter) {
       counter.count++;
       return;
     }
 
-    this.items.set(item.Id, {
-      symbol: item.Symbol,
-      color: item.Color,
+    this.items.set(item.id, {
+      symbol: item.symbol,
+      color: item.color,
       count: 1,
     });
   }

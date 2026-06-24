@@ -1,5 +1,5 @@
-import type { Size } from "../shared/size";
-import { BOX_BORDER_SIZE } from "./ui.constants";
+import type { Size } from "../../shared/size";
+import { BOX_BORDER_SIZE } from "../ui.constants";
 
 export type ThemeSelectorContentSize = {
   listContentWidth: number;
@@ -34,4 +34,3 @@ export function calculateThemeSelectorLayout(size: ThemeSelectorContentSize): Th
 
   return { container, list, preview };
 }
-

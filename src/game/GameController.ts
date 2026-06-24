@@ -1,6 +1,7 @@
-import { type GameConfig } from "./game/GameConfig";
-import { GameState } from "./game/GameState";
-import { type GameVisitable } from './game/GameVisitor';
+import { type GameConfig } from "./GameConfig";
+import { GameState } from "./GameState";
+import { type GameVisitable } from './GameVisitor';
+import type { Direction } from "../shared/direction";
 
 export type GameTickEvent = {
   elapsedTime: number;
@@ -32,7 +33,9 @@ export class GameController {
     this.handlers = {};
   }
 
-  set Movement(movement: string) { this.gameState.NextDirection = movement; }
+  set movement(direction: Direction) {
+    this.gameState.nextDirection = direction;
+  }
 
   private resetRuntimeState(): void {
     this.currentSpeedMultiplier = 1;
@@ -63,7 +66,7 @@ export class GameController {
 
   private finishGame(): void {
     this.stopGameLoop();
-    this.handlers.gameOver?.(this.gameState.GameOverMessage ?? "");
+    this.handlers.gameOver?.(this.gameState.gameOverMessage ?? "");
   }
 
   private update(): void {
@@ -71,11 +74,11 @@ export class GameController {
 
     this.gameState.update({ elapsedTime: this.elapsedTime });
 
-    this.currentSpeedMultiplier = this.gameState.Snake.SpeedMultiplier;
+    this.currentSpeedMultiplier = this.gameState.snake.speedMultiplier;
 
     this.handlers.gameTick?.({
       elapsedTime: this.elapsedTime,
-      drawableElements: this.gameState.DrawableElements
+      drawableElements: this.gameState.drawableElements
     });
   }
 
@@ -85,7 +88,7 @@ export class GameController {
     const loop = () => {
       this.update();
 
-      if (this.gameState.IsGameOver) return this.finishGame();
+      if (this.gameState.isGameOver) return this.finishGame();
 
       this.loopTimeoutId = setTimeout(
         loop,
@@ -97,14 +100,14 @@ export class GameController {
   }
 
   private pause(): void {
-    if (this.gameState.IsGameOver) return;
+    if (this.gameState.isGameOver) return;
     this.isPaused = true;
     this.stopGameLoop();
     this.handlers.pause?.();
   }
 
-  private resumePause(): void {
-    if (this.gameState.IsGameOver) return;
+  private resume(): void {
+    if (this.gameState.isGameOver) return;
     if (!this.isPaused) return;
 
     this.isPaused = false;
@@ -115,7 +118,7 @@ export class GameController {
   }
 
   public togglePause(): void {
-    if (this.isPaused) this.resumePause();
+    if (this.isPaused) this.resume();
     else this.pause();
   }
 

@@ -15,7 +15,7 @@ export const DefaultSnakeGameConfig: SnakeGameConfig = {
     initialSpeed: 125,
     // initialSpeed: 100,
     // initialSpeed: 80,
-    initialSnakeLength: 7,
+    initialSnakeLength: 20,
     board: {
       columnCount: 40,
       rowCount: 20

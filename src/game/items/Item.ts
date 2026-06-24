@@ -2,7 +2,7 @@ import type { Point } from "../../shared/point.ts";
 import type { GameVisitor, GameVisitable } from "../GameVisitor.ts";
 import type { GameState } from "../GameState.ts";
 import type { GameContext } from "../GameContext.ts";
-import { CollisionResult, type Collidable } from "../collision.types.ts";
+import { type Collidable } from "../collision.types.ts";
 import { EffectType } from "../effect.types.ts";
 import {
   Colors,
@@ -12,158 +12,171 @@ import {
   type ItemAppearance,
 } from "./item.types.ts";
 
-export abstract class Item implements GameVisitable, Collidable {
-  abstract readonly Id: ItemId;
-  abstract readonly Symbol: string;
-  abstract readonly Color: string;
+function getRandomElement<T>(array: T[]): T | undefined {
+  const randomIndex = Math.floor(Math.random() * array.length);
+  return array[randomIndex];
+}
 
-  constructor(protected point: Point) { }
+export abstract class Item implements GameVisitable, Collidable {
+  abstract readonly id: ItemId;
+  abstract readonly symbol: string;
+  abstract readonly color: string;
+
+  constructor(protected _point: Point) { }
 
   abstract getAppearance(elapsedTime: number): ItemAppearance;
 
-  get Point() { return this.point; }
-  get Category() { return ItemCategoryMap[this.Id]; }
+  get point() { return this._point; }
+  get category() { return ItemCategoryMap[this.id]; }
 
   public hasCategory(category: ItemCategory): boolean {
-    return ItemCategoryMap[this.Id] === category;
+    return ItemCategoryMap[this.id] === category;
   }
 
   accept(v: GameVisitor): void {
     v.visitItem(this);
   }
-  abstract onCollide(game: GameState, context: GameContext): CollisionResult;
+  abstract onCollide(game: GameState, context: GameContext): void;
 }
 
 export class Food extends Item {
-  override Id: ItemId = ItemId.Food;
-  override Symbol: string = " ";
-  override Color: string = "red";
+  static variants = [" ", " ", " "];
+  override id: ItemId = ItemId.Food;
+  override symbol: string = " ";
+  override color: string = "red";
 
-  override getAppearance(_elapsedTime: number): ItemAppearance {
-    return { symbol: this.Symbol, color: this.Color };
+  constructor(point: Point) {
+    super(point);
+    const variant = getRandomElement(Food.variants);
+    if (variant) this.symbol = variant;
   }
 
-  override onCollide(game: GameState, context: GameContext): CollisionResult {
-    game.Snake.increase();
-    game.Stats.record(this);
+  override getAppearance(_elapsedTime: number): ItemAppearance {
+    return { symbol: this.symbol, color: this.color };
+  }
+
+  override onCollide(game: GameState, context: GameContext): void {
+    game.snake.increase();
+    game.stats.record(this);
     game.generateItem(context);
-    return CollisionResult.Consume;
+    game.removeItem(this._point);
   }
 }
 
 export class Wall extends Item {
-  static Variants = [" ", " ", " ", " ", " "];
-  override Id: ItemId = ItemId.Wall;
-  override Symbol: string = " ";
-  override Color: string = "white";
+  static variants = ["░░", " ", " ", " ", " ", " "];
+  override id: ItemId = ItemId.Wall;
+  override symbol: string = " ";
+  override color: string = "white";
   private activationDelay = 5000;
 
   constructor(point: Point, protected createdAt: number) {
     super(point);
-    const variant =
-      Wall.Variants[Math.floor(Math.random() * Wall.Variants.length)];
-    if (variant) this.Symbol = variant;
+    const variant = getRandomElement(Wall.variants);
+    if (variant) this.symbol = variant;
+  }
+
+  private isActive(elapsedTime: number): boolean {
+    return elapsedTime - this.createdAt > this.activationDelay;
   }
 
   override getAppearance(elapsedTime: number): ItemAppearance {
-    if (this.activationDelay >= elapsedTime - this.createdAt) {
-      return { symbol: " ", color: "gray" };
+    if (this.isActive(elapsedTime)) {
+      return { symbol: this.symbol, color: this.color };
     }
-    return { symbol: this.Symbol, color: this.Color };
+    return { symbol: " ", color: "gray" };
   }
 
-  override onCollide(game: GameState, context: GameContext): CollisionResult {
-    if (this.activationDelay >= context.elapsedTime - this.createdAt) {
-      return CollisionResult.Keep;
-    }
-    const isKilled = game.Snake.tryToKill();
+  override onCollide(game: GameState, context: GameContext): void {
+    if (!this.isActive(context.elapsedTime)) return;
+
+    const isKilled = game.snake.tryToKill();
 
     if (isKilled) {
       game.endGame("You collided with a wall!");
-      return CollisionResult.Keep;
+      return;
     }
 
-    game.Stats.record(this);
-    return CollisionResult.Consume;
+    game.stats.record(this);
+    game.removeItem(this._point);
   }
 }
 
 export class Star extends Item {
-  static Variants = [" ", " ", " ", " ", " "];
-  override Id: ItemId = ItemId.Star;
-  // override Symbol: string = " ";
-  override Symbol: string = " ";
-  override Color: string = "yellow";
+  static variants = [" ", " ", " ", " ", " ", " "];
+  override id: ItemId = ItemId.Star;
+  override symbol: string = " ";
+  override color: string = "yellow";
 
   override getAppearance(elapsedTime: number): ItemAppearance {
     const colorIndex = Math.floor(elapsedTime / 200) % Colors.length;
-    const symbolIndex = Math.floor(elapsedTime / 250) % Star.Variants.length;
+    const symbolIndex = Math.floor(elapsedTime / 250) % Star.variants.length;
 
     return {
-      symbol: Star.Variants[symbolIndex] ?? this.Symbol,
-      color: Colors[colorIndex] ?? this.Color,
+      symbol: Star.variants[symbolIndex] ?? this.symbol,
+      color: Colors[colorIndex] ?? this.color,
     };
   }
 
-  override onCollide(game: GameState, context: GameContext): CollisionResult {
-    game.Snake.activateEffect(
+  override onCollide(game: GameState, context: GameContext): void {
+    game.snake.activateEffect(
       {
-        symbol: this.Symbol,
-        color: this.Color,
+        symbol: this.symbol,
+        color: this.color,
         type: EffectType.Star,
         speedMultiplier: 0.8,
       },
       context.elapsedTime,
       15000,
     );
-    return CollisionResult.Consume;
+    game.removeItem(this._point);
   }
 }
 
 export class SpeedBoost extends Item {
-  override Id: ItemId = ItemId.SpeedBoost;
-  override Symbol: string = " ";
-  override Color: string = "magenta";
+  override id: ItemId = ItemId.SpeedBoost;
+  override symbol: string = " ";
+  override color: string = "magenta";
 
   override getAppearance(_elapsedTime: number): ItemAppearance {
-    return { symbol: this.Symbol, color: this.Color };
+    return { symbol: this.symbol, color: this.color };
   }
 
-  override onCollide(game: GameState, context: GameContext): CollisionResult {
-    game.Snake.activateEffect(
+  override onCollide(game: GameState, context: GameContext): void {
+    game.snake.activateEffect(
       {
-        symbol: this.Symbol,
-        color: this.Color,
+        symbol: this.symbol,
+        color: this.color,
         type: EffectType.SpeedBoost,
         speedMultiplier: 0.7,
       },
       context.elapsedTime,
       10000,
     );
-    return CollisionResult.Consume;
+    game.removeItem(this._point);
   }
 }
 
 export class Slow extends Item {
-  override Id: ItemId = ItemId.Slow;
-  override Symbol: string = " ";
-  override Color: string = "magenta";
+  override id: ItemId = ItemId.Slow;
+  override symbol: string = "󰴻 ";
+  override color: string = "magenta";
 
   override getAppearance(_elapsedTime: number): ItemAppearance {
-    return { symbol: this.Symbol, color: this.Color };
+    return { symbol: this.symbol, color: this.color };
   }
 
-  override onCollide(game: GameState, context: GameContext): CollisionResult {
-    game.Snake.activateEffect(
+  override onCollide(game: GameState, context: GameContext): void {
+    game.snake.activateEffect(
       {
-        symbol: this.Symbol,
-        color: this.Color,
+        symbol: this.symbol,
+        color: this.color,
         type: EffectType.Slow,
         speedMultiplier: 1.5,
       },
       context.elapsedTime,
       15000,
     );
-    return CollisionResult.Consume;
+    game.removeItem(this._point);
   }
 }
