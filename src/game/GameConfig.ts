@@ -11,6 +11,6 @@ export type CollisionConfig = {
 export type GameConfig = {
   initialSnakeLength: number;
   initialSpeed: number;
-  board: BoardSize;
+  boardSize: BoardSize;
   collision: CollisionConfig;
 }

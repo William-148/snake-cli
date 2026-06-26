@@ -58,8 +58,8 @@ export class Food extends Item {
   override onCollide(game: GameState, context: GameContext): void {
     game.snake.increase();
     game.stats.record(this);
-    game.generateItem(context);
-    game.removeItem(this._point);
+    game.spawnItem(context);
+    game.itemManager.remove(this._point);
   }
 }
 
@@ -98,7 +98,7 @@ export class Wall extends Item {
     }
 
     game.stats.record(this);
-    game.removeItem(this._point);
+    game.itemManager.remove(this._point);
   }
 }
 
@@ -129,7 +129,7 @@ export class Star extends Item {
       context.elapsedTime,
       15000,
     );
-    game.removeItem(this._point);
+    game.itemManager.remove(this._point);
   }
 }
 
@@ -153,7 +153,7 @@ export class SpeedBoost extends Item {
       context.elapsedTime,
       10000,
     );
-    game.removeItem(this._point);
+    game.itemManager.remove(this._point);
   }
 }
 
@@ -177,6 +177,6 @@ export class Slow extends Item {
       context.elapsedTime,
       15000,
     );
-    game.removeItem(this._point);
+    game.itemManager.remove(this._point);
   }
 }

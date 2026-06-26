@@ -32,6 +32,7 @@ export class Snake implements GameVisitable {
   get body(): readonly SnakeSegment[] { return this._body; }
   get length() { return this._body.length + 1; }
   get state() { return this._state; }
+  get direction() { return this._direction; }
   get speedMultiplier(): number {
     return this.activeEffect?.speedMultiplier ?? 1;
   }
@@ -142,13 +143,11 @@ export class Snake implements GameVisitable {
     const { x, y } = this._head.point;
     let oppositeX = x, oppositeY = y;
 
-    if (x < 0) oppositeX = limitX;
-    else if (x > limitX) oppositeX = 0;
+    if (x < 0) oppositeX = limitX - 1;
+    else if (x >= limitX) oppositeX = 0;
 
-    if (y < 0) oppositeY = limitY;
-    else if (y > limitY) oppositeY = 0;
-
-    if (x === oppositeX && y === oppositeY) return;
+    if (y < 0) oppositeY = limitY - 1;
+    else if (y >= limitY) oppositeY = 0;
 
     this._head = {
       direction: this._head.direction,

@@ -33,10 +33,6 @@ export class GameController {
     this.handlers = {};
   }
 
-  set movement(direction: Direction) {
-    this.gameState.nextDirection = direction;
-  }
-
   private resetRuntimeState(): void {
     this.currentSpeedMultiplier = 1;
     this.elapsedTime = 0;
@@ -47,6 +43,10 @@ export class GameController {
   public on(events: GameControllerEvents): this {
     Object.assign(this.handlers, events);
     return this;
+  }
+
+  public addMovement(direction: Direction) {
+    this.gameState.enqueueDirection(direction);
   }
 
   private isLoopRunning(): boolean { return this.loopTimeoutId !== undefined; }

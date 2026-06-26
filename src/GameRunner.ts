@@ -32,10 +32,10 @@ export class GameRunner {
   constructor({ snakeTheme, screen, config }: GameRunnerOptions) {
     const { game, render } = config;
 
-    this.boardUi = new MainBoardGameUI(game.board, render, screen);
+    this.boardUi = new MainBoardGameUI(game.boardSize, render, screen);
     this.boardKeyManager = new KeyListenerManager(this.boardUi.boardElement);
 
-    this.renderer = new GameViewCLIRenderer(snakeTheme, render.cellCharWidth, game.board);
+    this.renderer = new GameViewCLIRenderer(snakeTheme, render.cellCharWidth, game.boardSize);
     this.gameController = new GameController(game)
       .on({
         gameTick: this.renderFrame.bind(this),
@@ -52,7 +52,7 @@ export class GameRunner {
     this.boardKeyManager.register(MOVEMENT_KEYS, (_, key) => {
       const direction = KeyToDirection[key.name];
       if (direction !== undefined) {
-        this.gameController.movement = direction;
+        this.gameController.addMovement(direction);
       }
     });
 

@@ -100,7 +100,7 @@ export class GameViewCLIRenderer implements GameVisitor {
 
   visitStats(s: Stats): void {
     let stats = '{green-fg}Stats{/green-fg}\n';
-    for (const [_, value] of s.Items) {
+    for (const value of s.items) {
       stats += `${addColor(value.symbol, value.color)} ${value.count} \n`;
     }
     this.statsContent = stats;
