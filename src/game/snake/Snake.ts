@@ -125,7 +125,7 @@ export class Snake implements GameVisitable {
     this.move();
   }
 
-  public wouldCollideWithSelf(): boolean {
+  public willCollideWithItself(): boolean {
     return this.bodyOccupied.has(pointToStr(this._head.point));
   }
 

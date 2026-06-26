@@ -151,12 +151,11 @@ export class GameState {
     }
   }
 
-  private tryToKillSnake(message: string): boolean {
-    if (this.snake.tryToKill()) {
-      this.endGame(message);
-      return true;
+  private handleSelfCollision(): void {
+    if (!this.collision.self) return;
+    if (this.snake.willCollideWithItself() && this.snake.tryToKill()) {
+      this.endGame("You collided with your body!");
     }
-    return false;
   }
 
   private isOutOfBounds(): boolean {
@@ -164,6 +163,17 @@ export class GameState {
     const { x, y } = this.snake.head.point;
 
     return x < 0 || x >= columnCount || y < 0 || y >= rowCount;
+  }
+
+  private handleBorderCollision(): void {
+    if (!this.isOutOfBounds()) return;
+    if (this.collision.border && this.snake.tryToKill()) {
+      this.endGame("You collided with the border!");
+      return;
+    }
+
+    const { columnCount, rowCount } = this.board;
+    this.snake.wrap(columnCount - 1, rowCount - 1);
   }
 
   private handleItemCollision(context: GameContext): void {
@@ -178,28 +188,11 @@ export class GameState {
 
     const direction = this.directionBuffer.pop();
     if (direction !== undefined) this.snake.direction = direction;
+
     this.snake.update(context);
 
-    // Handle snake self collision
-    if (this.collision.self && this.snake.wouldCollideWithSelf()) {
-      if (this.tryToKillSnake("You collided with your body!")) {
-        return;
-      }
-    }
-
-    // Handle border collision
-    if (this.isOutOfBounds()) {
-      if (
-        this.collision.border &&
-        this.tryToKillSnake("You collided with the border!")
-      ) {
-        return;
-      }
-      const { columnCount, rowCount } = this.board;
-      this.snake.wrap(columnCount - 1, rowCount - 1);
-    }
-
-    // Handle item collision
+    this.handleSelfCollision();
+    this.handleBorderCollision();
     this.handleItemCollision(context);
   }
 }
