@@ -2,6 +2,7 @@ import { type GameConfig } from "./GameConfig";
 import { GameState } from "./GameState";
 import { type GameVisitable } from './GameVisitor';
 import type { Direction } from "../shared/direction";
+import { EventPublisher } from "./EventPublisher";
 
 export type GameTickEvent = {
   elapsedTime: number;
@@ -9,14 +10,14 @@ export type GameTickEvent = {
 }
 
 type GameControllerEvents = {
-  gameTick?: (event: GameTickEvent) => void;
-  gameOver?: (message: string) => void;
-  pause?: () => void;
-  resume?: () => void;
-  reset?: () => void;
+  gameTick: (event: GameTickEvent) => void;
+  gameOver: (message: string) => void;
+  pause: () => void;
+  resume: () => void;
+  reset: () => void;
 };
 
-export class GameController {
+export class GameController extends EventPublisher<GameControllerEvents> {
   private readonly baseSpeed: number;
   private currentSpeedMultiplier: number = 1;
   private elapsedTime: number = 0;
@@ -25,12 +26,11 @@ export class GameController {
 
   private gameState: GameState;
   private loopTimeoutId?: NodeJS.Timeout;
-  private handlers: GameControllerEvents;
 
   constructor(config: GameConfig) {
+    super();
     this.baseSpeed = config.initialSpeed;
     this.gameState = new GameState(config);
-    this.handlers = {};
   }
 
   private resetRuntimeState(): void {
@@ -38,11 +38,6 @@ export class GameController {
     this.elapsedTime = 0;
     this.lastTickTime = performance.now();
     this.isPaused = false;
-  }
-
-  public on(events: GameControllerEvents): this {
-    Object.assign(this.handlers, events);
-    return this;
   }
 
   public addMovement(direction: Direction) {
@@ -66,7 +61,7 @@ export class GameController {
 
   private finishGame(): void {
     this.stopGameLoop();
-    this.handlers.gameOver?.(this.gameState.gameOverMessage ?? "");
+    this.listeners.gameOver?.(this.gameState.gameOverMessage ?? "");
   }
 
   private update(): void {
@@ -76,7 +71,7 @@ export class GameController {
 
     this.currentSpeedMultiplier = this.gameState.snake.speedMultiplier;
 
-    this.handlers.gameTick?.({
+    this.listeners.gameTick?.({
       elapsedTime: this.elapsedTime,
       drawableElements: this.gameState.drawableElements
     });
@@ -103,7 +98,7 @@ export class GameController {
     if (this.gameState.isGameOver) return;
     this.isPaused = true;
     this.stopGameLoop();
-    this.handlers.pause?.();
+    this.listeners.pause?.();
   }
 
   private resume(): void {
@@ -113,7 +108,7 @@ export class GameController {
     this.isPaused = false;
     this.lastTickTime = performance.now();
 
-    this.handlers.resume?.();
+    this.listeners.resume?.();
     this.startGameLoop();
   }
 
@@ -129,7 +124,7 @@ export class GameController {
     this.resetRuntimeState();
     this.gameState.reset();
 
-    this.handlers.reset?.();
+    this.listeners.reset?.();
     this.startGameLoop();
   }
 

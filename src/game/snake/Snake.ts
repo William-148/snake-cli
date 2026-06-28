@@ -1,25 +1,29 @@
 import { Direction, OppositeDirectionMap } from "../../shared/direction.ts";
-import { pointToStr, type Point } from "../../shared/point.ts";
+import { pointToStr, wrapPoint, type Point } from "../../shared/point.ts";
 import type { GameContext } from "../GameContext.ts";
 import type { GameVisitable, GameVisitor } from "../GameVisitor.ts";
 import { EffectType, type ActiveEffect, type ActiveEffectInfo } from "../effect.types.ts";
 import { SnakeState, type SnakeConfig, type SnakeSegment } from "./snake.types.ts";
+import { EventPublisher } from "../EventPublisher.ts";
 
-export class Snake implements GameVisitable {
-  private _direction: Direction;
-  private _state: SnakeState;
+type SnakeEvents = {
+  headMoved: (head: Point) => void;
+  tailRemoved: (tail: Point) => void;
+};
+
+export class Snake extends EventPublisher<SnakeEvents> implements GameVisitable {
+  private _direction: Direction = Direction.Right;
+  private _state: SnakeState = SnakeState.Alive;
+  private pendingGrowths: number = 0;
+  private _body: SnakeSegment[] = [];
+
   private _head: SnakeSegment;
-  private _body: SnakeSegment[];
   private bodyOccupied: Set<string>;
-  private pendingGrowths: number;
   private activeEffect?: ActiveEffect;
 
   constructor(c: SnakeConfig) {
-    this._body = [];
+    super();
     this.bodyOccupied = new Set();
-    this._direction = Direction.Right;
-    this._state = SnakeState.Alive;
-    this.pendingGrowths = 0;
 
     this._head = {
       point: { x: c.initPosition.x, y: c.initPosition.y },
@@ -33,6 +37,7 @@ export class Snake implements GameVisitable {
   get length() { return this._body.length + 1; }
   get state() { return this._state; }
   get direction() { return this._direction; }
+
   get speedMultiplier(): number {
     return this.activeEffect?.speedMultiplier ?? 1;
   }
@@ -47,15 +52,42 @@ export class Snake implements GameVisitable {
   }
 
   private generateBody(snakeLength: number) {
+    const { x: headX, y: headY } = this._head.point;
+
     for (let i = 1; i < snakeLength; i++) {
       const segment: SnakeSegment = {
-        point: { x: this._head.point.x - i, y: this._head.point.y },
+        point: { x: headX - i, y: headY },
         direction: this._direction,
       };
 
       this._body.push(segment);
       this.bodyOccupied.add(pointToStr(segment.point));
     }
+  }
+
+  public *points(): Iterable<Point> {
+    yield (this._head.point);
+    for (const segment of this._body) yield (segment.point);
+  }
+
+  private updateHead(point: Point): void {
+    this._head = {
+      point,
+      direction: this.direction
+    }
+    this.listeners.headMoved?.({ ...point });
+  }
+
+  private updateTail(): void {
+    if (this.pendingGrowths > 0) {
+      this.pendingGrowths--;
+      return;
+    }
+
+    const removed = this._body.pop();
+    if (!removed) return;
+    this.bodyOccupied.delete(pointToStr(removed.point));
+    this.listeners.tailRemoved?.(removed.point);
   }
 
   public hasEffect(type: EffectType): boolean {
@@ -85,14 +117,14 @@ export class Snake implements GameVisitable {
 
   private checkEffectExpiration(gameTime: number): void {
     if (!this.activeEffect) return;
+
     if (gameTime >= this.activeEffect.expiresAt) {
       this.activeEffect = undefined;
     }
   }
 
-  private calculateNextHead(): SnakeSegment {
-    const { point } = this._head;
-    let x = point.x, y = point.y;
+  private calculateNextPosition(): Point {
+    let { x, y } = this._head.point;
 
     switch (this._direction) {
       case Direction.Up: y--; break;
@@ -101,24 +133,17 @@ export class Snake implements GameVisitable {
       case Direction.Right: x++; break;
     }
 
-    return {
-      point: { x, y },
-      direction: this._direction,
-    };
+    return { x, y };
   }
 
   public move(): void {
     this._body.unshift(this._head);
     this.bodyOccupied.add(pointToStr(this._head.point));
-    this._head = this.calculateNextHead();
 
-    if (this.pendingGrowths > 0) {
-      this.pendingGrowths--;
-      return;
-    }
+    const nextHeadPosition = this.calculateNextPosition();
 
-    const tailToRemove = this._body.pop();
-    if (tailToRemove) this.bodyOccupied.delete(pointToStr(tailToRemove.point));
+    this.updateHead(nextHeadPosition);
+    this.updateTail();
   }
 
   public update(context: GameContext): void {
@@ -137,22 +162,8 @@ export class Snake implements GameVisitable {
   }
 
   public wrap(limitX: number, limitY: number) {
-    if (limitX < 0 || limitY < 0)
-      throw new Error("Limits must be non-negative");
-
-    const { x, y } = this._head.point;
-    let oppositeX = x, oppositeY = y;
-
-    if (x < 0) oppositeX = limitX - 1;
-    else if (x >= limitX) oppositeX = 0;
-
-    if (y < 0) oppositeY = limitY - 1;
-    else if (y >= limitY) oppositeY = 0;
-
-    this._head = {
-      direction: this._head.direction,
-      point: { x: oppositeX, y: oppositeY },
-    };
+    const wrapped = wrapPoint(this.head.point, limitX, limitY);
+    this.updateHead(wrapped);
   }
 
   public increase(count: number = 1): void {
@@ -168,7 +179,7 @@ export class Snake implements GameVisitable {
     switch (this.activeEffect.type) {
       case EffectType.Star: return false;
       default:
-        this._state = SnakeState.Dead
+        this._state = SnakeState.Dead;
         return true;
     }
   }

@@ -6,18 +6,12 @@ import { Stats } from "./Stats";
 import { type GameVisitable } from "./GameVisitor";
 import { ItemManager } from "./items/ItemManager";
 import { Board } from "./Board";
-import type { Point } from "../shared/point";
-
-function takeRandom<T>(array: T[]): T | undefined {
-  const index = Math.floor(Math.random() * array.length);
-  return array.splice(index, 1)[0];
-}
 
 export class GameState {
-  public snake: Snake;
-  public readonly stats: Stats;
-  public readonly itemManager: ItemManager;
   public readonly board: Board;
+  public snake: Snake;
+  public readonly itemManager: ItemManager;
+  public readonly stats: Stats;
   private collision: CollisionConfig;
   private initSnakeLenght: number;
 
@@ -26,15 +20,18 @@ export class GameState {
   private _gameOverMessage?: string;
 
   constructor(config: GameConfig) {
-    this.stats = new Stats();
-    this.itemManager = new ItemManager();
-
     const { boardSize, collision, initialSnakeLength } = config;
     this.board = new Board(boardSize);
+    this.stats = new Stats();
+    this.itemManager = new ItemManager().on({
+      add: point => this.board.reserve(point),
+      remove: point => this.board.release(point)
+    });
+
     this.collision = collision;
     this.initSnakeLenght = initialSnakeLength;
 
-    this.snake = this.createDefaultSnake();
+    this.snake = this.createSnake();
     this.spawnFoodRandomly();
   }
 
@@ -51,10 +48,11 @@ export class GameState {
   public reset(): void {
     this._isGameOver = false;
     this.directionBuffer = [];
+    this.board.clear();
     this.stats.clear();
     this.itemManager.clear();
     this._gameOverMessage = "";
-    this.snake = this.createDefaultSnake();
+    this.snake = this.createSnake();
     this.spawnFoodRandomly();
   }
 
@@ -68,39 +66,39 @@ export class GameState {
     this._gameOverMessage = message;
   }
 
-  private createDefaultSnake(): Snake {
+  private createSnake(): Snake {
     const center = this.board.center;
     const snakeLengthCenter = Math.floor(this.initSnakeLenght / 2);
 
-    return new Snake({
+    const snake = new Snake({
       initPosition: {
         x: center.x + snakeLengthCenter,
         y: center.y
       },
       length: this.initSnakeLenght
+    }).on({
+      headMoved: head => this.board.reserve(head),
+      tailRemoved: tail => this.board.release(tail)
     });
-  }
 
-  private isOccupied(point: Point): boolean {
-    return (
-      this.snake.hasPointOccupied(point) ||
-      this.itemManager.hasAt(point)
-    );
+    for (const point of snake.points()) {
+      this.board.reserve(point);
+    }
+
+    return snake;
   }
 
   private spawnFoodRandomly(): void {
-    const point = takeRandom(this.board.filter(i => !this.isOccupied(i)));
+    const point = this.board.takeRandom();
     if (!point) return;
     this.itemManager.spawnFood(point);
   }
 
   public spawnItem(context: GameContext): void {
-    const freeCells = this.board.filter(i => !this.isOccupied(i));
-
-    const foodPoint = takeRandom(freeCells);
+    const foodPoint = this.board.takeRandom();
     if (foodPoint) this.itemManager.spawnFood(foodPoint);
 
-    const specialPoint = takeRandom(freeCells);
+    const specialPoint = this.board.takeRandom();
     if (specialPoint) this.itemManager.spawnSpecialItem(specialPoint, context);
   }
 
@@ -141,5 +139,6 @@ export class GameState {
     // TODO: Check if the player won:
     // - The snake is alive
     // - The snake length is equal to cells count
+
   }
 }
