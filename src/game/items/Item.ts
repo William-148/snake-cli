@@ -2,7 +2,7 @@ import type { Point } from "../../shared/point.ts";
 import type { GameVisitor, GameVisitable } from "../GameVisitor.ts";
 import type { GameState } from "../GameState.ts";
 import type { GameContext } from "../GameContext.ts";
-import { type Collidable } from "../collision.types.ts";
+import { type Collidable } from "../Collidable.ts";
 import { EffectType } from "../effect.types.ts";
 import {
   Colors,
@@ -58,7 +58,7 @@ export class Food extends Item {
   override onCollide(game: GameState, context: GameContext): void {
     game.snake.increase();
     game.stats.record(this);
-    game.spawnItem(context);
+    game.spawnNextItems(context);
     game.itemManager.remove(this._point);
   }
 }
@@ -159,7 +159,7 @@ export class SpeedBoost extends Item {
 
 export class Slow extends Item {
   override id: ItemId = ItemId.Slow;
-  override symbol: string = "󰴻 ";
+  override symbol: string = " ";
   override color: string = "magenta";
 
   override getAppearance(_elapsedTime: number): ItemAppearance {

@@ -73,7 +73,7 @@ export class GameController extends EventPublisher<GameControllerEvents> {
 
     this.listeners.gameTick?.({
       elapsedTime: this.elapsedTime,
-      drawableElements: this.gameState.drawableElements
+      drawableElements: this.gameState.drawables
     });
   }
 

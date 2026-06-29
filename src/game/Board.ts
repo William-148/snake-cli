@@ -1,30 +1,28 @@
 import type { Point } from "../shared/point";
 import type { BoardSize } from "./GameConfig";
 
-const RESERVED = -1;
-
 /**
  * Tracks free cells in O(1).
  *
- * freeCellIndices:
- *   Contains the indices of every free cell.
+ * - freeCellIndices stores the indices of all currently free cells.
+ * - freeCellLookup maps a cell index to its position in freeCellIndices.
+ * - reservationCount stores the number of active reservations per cell.
  *
- * freeCellLookup:
- *   Maps a cell index to its position in freeCellIndices.
- *   A value of -1 means the cell is reserved.
- *
- * Reservation and release are implemented using the
- * swap-remove technique, allowing O(1) updates.
+ * Cells are added to or removed from freeCellIndices using the
+ * swap-remove technique, providing O(1) reservation, release,
+ * and random free-cell selection.
  */
 export class Board {
   public readonly columnCount: number;
   public readonly rowCount: number;
+  private readonly reservationCount: Uint8Array;
   private readonly freeCellIndices: number[] = [];
   private readonly freeCellLookup: number[];
 
   constructor(size: BoardSize) {
     this.columnCount = size.columnCount;
     this.rowCount = size.rowCount;
+    this.reservationCount = new Uint8Array(this.cellCount);
     this.freeCellLookup = new Array(this.cellCount);
     this.initFreeCells();
   }
@@ -45,14 +43,15 @@ export class Board {
   }
 
   private initFreeCells(): void {
+    this.freeCellIndices.length = 0;
     for (let i = 0; i < this.cellCount; i++) {
       this.freeCellIndices.push(i);
       this.freeCellLookup[i] = i;
     }
   }
 
-  public clear(): void {
-    this.freeCellIndices.length = 0;
+  public reset(): void {
+    this.reservationCount.fill(0);
     this.initFreeCells();
   }
 
@@ -76,7 +75,7 @@ export class Board {
   }
 
   public isReserved(point: Point): boolean {
-    return this.freeCellLookup[this.toIndex(point)] === RESERVED;
+    return this.reservationCount[this.toIndex(point)]! > 0;
   }
 
   private swapRemove(freeCellPosition: number): number {
@@ -89,7 +88,6 @@ export class Board {
     this.freeCellLookup[lastIndex] = freeCellPosition;
 
     this.freeCellIndices.pop();
-    this.freeCellLookup[removedIndex] = RESERVED;
 
     return removedIndex;
   }
@@ -99,7 +97,13 @@ export class Board {
 
     const cellIndex = this.toIndex(point);
 
-    if (this.freeCellLookup[cellIndex] !== RESERVED) return;
+    if (this.reservationCount[cellIndex] === 0) {
+      return;
+    }
+
+    if (--this.reservationCount[cellIndex]! > 0) {
+      return;
+    }
 
     this.freeCellLookup[cellIndex] = this.freeCellIndices.length;
     this.freeCellIndices.push(cellIndex);
@@ -109,19 +113,28 @@ export class Board {
     if (!this.isInBounds(point)) return;
 
     const cellIndex = this.toIndex(point);
+
+    if (this.reservationCount[cellIndex]!++ > 0) {
+      return;
+    }
+
     const freeCellPosition = this.freeCellLookup[cellIndex]!;
-
-    if (freeCellPosition === RESERVED) return;
-
     this.swapRemove(freeCellPosition);
   }
 
-  public takeRandom(): Point | undefined {
-    const freeCellsCount = this.freeCellIndices.length;
-    if (freeCellsCount === 0) return;
+  /**
+   * Returns a random free cell without reserving it.
+   *
+   * Consecutive calls may return the same cell if it has not been
+   * reserved or occupied in between.
+   */
+  public getRandomFreeCell(): Point | undefined {
+    if (this.freeCellIndices.length === 0) return;
 
-    const randomFreePosition = Math.floor(Math.random() * freeCellsCount);
-    const cellIndex = this.swapRemove(randomFreePosition);
+    const randomFreeCellPosition = Math.floor(Math.random() * this.freeCellIndices.length);
+    const cellIndex = this.freeCellIndices[randomFreeCellPosition]!;
+
     return this.fromIndex(cellIndex);
   }
+
 }
