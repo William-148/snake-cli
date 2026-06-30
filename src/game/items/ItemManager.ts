@@ -1,5 +1,5 @@
 import { pointToStr, type Point } from "../../shared/point";
-import { EventPublisher } from "../EventPublisher";
+import { EventSource } from "../../base/EventSource";
 import type { GameContext } from "../GameContext";
 import { Item } from "./Item";
 import { ItemCategory } from "./item.types";
@@ -10,7 +10,7 @@ type ItemManagerEvents = {
   remove: (point: Point) => void;
 };
 
-export class ItemManager extends EventPublisher<ItemManagerEvents> {
+export class ItemManager extends EventSource<ItemManagerEvents> {
   private _items: Map<string, Item>;
   private itemFactory: ItemFactory;
 
@@ -33,12 +33,12 @@ export class ItemManager extends EventPublisher<ItemManagerEvents> {
 
   public add(item: Item): void {
     this._items.set(pointToStr(item.point), item);
-    this.listeners.add?.(item.point);
+    this.handlers.add?.(item.point);
   }
 
   public remove(point: Point): void {
     this._items.delete(pointToStr(point));
-    this.listeners.remove?.(point);
+    this.handlers.remove?.(point);
   }
 
   public clear(): void {

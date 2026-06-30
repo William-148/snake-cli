@@ -1,17 +1,17 @@
 import { Direction, OppositeDirectionMap } from "../../shared/direction.ts";
 import { pointToStr, wrapPoint, type Point } from "../../shared/point.ts";
+import { EventSource } from "../../base/EventSource.ts";
 import type { GameContext } from "../GameContext.ts";
 import type { GameVisitable, GameVisitor } from "../GameVisitor.ts";
 import { EffectType, type ActiveEffect, type ActiveEffectInfo } from "../effect.types.ts";
 import { SnakeState, type SnakeConfig, type SnakeSegment } from "./snake.types.ts";
-import { EventPublisher } from "../EventPublisher.ts";
 
 type SnakeEvents = {
   headMoved: (head: Point) => void;
   tailRemoved: (tail: Point) => void;
 };
 
-export class Snake extends EventPublisher<SnakeEvents> implements GameVisitable {
+export class Snake extends EventSource<SnakeEvents> implements GameVisitable {
   private _direction: Direction = Direction.Right;
   private _state: SnakeState = SnakeState.Alive;
   private pendingGrowths: number = 0;
@@ -75,7 +75,7 @@ export class Snake extends EventPublisher<SnakeEvents> implements GameVisitable 
       point,
       direction: this.direction
     }
-    this.listeners.headMoved?.({ ...point });
+    this.handlers.headMoved?.({ ...point });
   }
 
   private updateTail(): void {
@@ -87,7 +87,7 @@ export class Snake extends EventPublisher<SnakeEvents> implements GameVisitable 
     const removed = this._body.pop();
     if (!removed) return;
     this.bodyOccupied.delete(pointToStr(removed.point));
-    this.listeners.tailRemoved?.(removed.point);
+    this.handlers.tailRemoved?.(removed.point);
   }
 
   public hasEffect(type: EffectType): boolean {

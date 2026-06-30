@@ -2,7 +2,7 @@ import { type GameConfig } from "./GameConfig";
 import { GameState } from "./GameState";
 import { type GameVisitable } from './GameVisitor';
 import type { Direction } from "../shared/direction";
-import { EventPublisher } from "./EventPublisher";
+import { EventSource } from "../base/EventSource";
 
 export type GameTickEvent = {
   elapsedTime: number;
@@ -17,7 +17,7 @@ type GameControllerEvents = {
   reset: () => void;
 };
 
-export class GameController extends EventPublisher<GameControllerEvents> {
+export class GameController extends EventSource<GameControllerEvents> {
   private readonly baseSpeed: number;
   private currentSpeedMultiplier: number = 1;
   private elapsedTime: number = 0;
@@ -61,7 +61,7 @@ export class GameController extends EventPublisher<GameControllerEvents> {
 
   private finishGame(): void {
     this.stopGameLoop();
-    this.listeners.gameOver?.(this.gameState.gameOverMessage ?? "");
+    this.handlers.gameOver?.(this.gameState.gameOverMessage ?? "");
   }
 
   private update(): void {
@@ -71,7 +71,7 @@ export class GameController extends EventPublisher<GameControllerEvents> {
 
     this.currentSpeedMultiplier = this.gameState.snake.speedMultiplier;
 
-    this.listeners.gameTick?.({
+    this.handlers.gameTick?.({
       elapsedTime: this.elapsedTime,
       drawableElements: this.gameState.drawables
     });
@@ -98,7 +98,7 @@ export class GameController extends EventPublisher<GameControllerEvents> {
     if (this.gameState.isGameOver) return;
     this.isPaused = true;
     this.stopGameLoop();
-    this.listeners.pause?.();
+    this.handlers.pause?.();
   }
 
   private resume(): void {
@@ -108,7 +108,7 @@ export class GameController extends EventPublisher<GameControllerEvents> {
     this.isPaused = false;
     this.lastTickTime = performance.now();
 
-    this.listeners.resume?.();
+    this.handlers.resume?.();
     this.startGameLoop();
   }
 
@@ -124,7 +124,7 @@ export class GameController extends EventPublisher<GameControllerEvents> {
     this.resetRuntimeState();
     this.gameState.reset();
 
-    this.listeners.reset?.();
+    this.handlers.reset?.();
     this.startGameLoop();
   }
 

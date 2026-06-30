@@ -38,9 +38,11 @@ export class SnakeGame {
       config: this.config
     });
 
-    game.onExit(() => {
-      game.destroy();
-      this.mainMenu.show();
+    game.on({
+      exit: () => {
+        game.destroy();
+        this.mainMenu.show();
+      }
     }).start();
   }
 

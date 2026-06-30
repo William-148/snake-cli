@@ -24,20 +24,20 @@ function getSnakeColor(s: Snake): string {
 export class GameViewCLIRenderer implements GameVisitor {
   private buffer: string[] = [];
   private elapsedTime: number = 0;
-  private readonly emptyChar: string;
   private statsContent: string = "";
   private snakeEffectContent: string = "";
+  private readonly emptyChar: string;
 
   constructor(
     private readonly snakeTheme: SnakeTheme,
     private readonly cellCharWidth: number,
-    private readonly board: BoardSize
+    private readonly boardSize: BoardSize
   ) {
     this.emptyChar = " ".padEnd(this.cellCharWidth, " ");
   }
 
   private initBuffer() {
-    const { columnCount, rowCount } = this.board;
+    const { columnCount, rowCount } = this.boardSize;
     return new Array(columnCount * rowCount);
   }
 
@@ -49,7 +49,7 @@ export class GameViewCLIRenderer implements GameVisitor {
   }
 
   private isOutOfBounds(x: number, y: number): boolean {
-    const { columnCount, rowCount } = this.board;
+    const { columnCount, rowCount } = this.boardSize;
     return y < 0 || y >= rowCount || x < 0 || x >= columnCount;
   }
 
@@ -69,7 +69,7 @@ export class GameViewCLIRenderer implements GameVisitor {
 
     if (this.isOutOfBounds(x, y)) return;
 
-    const index = y * this.board.columnCount + x;
+    const index = y * this.boardSize.columnCount + x;
     this.buffer[index] = value;
   }
 
@@ -107,7 +107,7 @@ export class GameViewCLIRenderer implements GameVisitor {
   }
 
   private renderBoard(): string {
-    const { columnCount, rowCount } = this.board;
+    const { columnCount, rowCount } = this.boardSize;
     const parts: string[] = new Array(this.buffer.length + rowCount);
 
     for (let i = 0, j = 0; i < this.buffer.length; i++) {

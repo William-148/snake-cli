@@ -1,10 +1,12 @@
 import blessed from 'neo-blessed';
+import { EventSource } from './base/EventSource';
 import { Direction } from './shared/direction';
+import { GameController, type GameTickEvent } from "./game/GameController";
+import { type GameConfig } from './game/GameConfig';
 import { type SnakeTheme } from "./ui/snake.themes";
 import { GameViewCLIRenderer } from './ui/renderer/GameViewCLIRenderer';
 import { KeyListenerManager } from './ui/KeyListenerManager';
 import { MainBoardGameUI } from './ui/board/MainBoardGameUI';
-import { GameController, type GameTickEvent } from "./game/GameController";
 import { type SnakeGameConfig } from "./SnakeGameConfig";
 
 const MOVEMENT_KEYS = ["up", "down", "left", "right"];
@@ -15,28 +17,34 @@ export const KeyToDirection: Record<string, Direction> = {
   right: Direction.Right,
 };
 
+type GameRunnerEvents = { exit: () => void; }
+
 export type GameRunnerOptions = {
   snakeTheme: SnakeTheme;
   screen: blessed.Widgets.Screen;
   config: SnakeGameConfig;
 }
 
-export class GameRunner {
+export class GameRunner extends EventSource<GameRunnerEvents> {
   private boardUi: MainBoardGameUI;
   private boardKeyManager: KeyListenerManager;
   private gameController: GameController;
   private renderer: GameViewCLIRenderer;
 
-  private onExitHandler?: () => void;
-
   constructor({ snakeTheme, screen, config }: GameRunnerOptions) {
+    super();
     const { game, render } = config;
 
     this.boardUi = new MainBoardGameUI(game.boardSize, render, screen);
     this.boardKeyManager = new KeyListenerManager(this.boardUi.boardElement);
-
     this.renderer = new GameViewCLIRenderer(snakeTheme, render.cellCharWidth, game.boardSize);
-    this.gameController = new GameController(game)
+
+    this.gameController = this.createGameController(game);
+    this.registerControls();
+  }
+
+  private createGameController(gameConfig: GameConfig): GameController {
+    return new GameController(gameConfig)
       .on({
         gameTick: this.renderFrame.bind(this),
         gameOver: this.onGameOver.bind(this),
@@ -44,8 +52,6 @@ export class GameRunner {
         resume: () => this.boardUi.hideOverlay(),
         reset: () => this.boardUi.hideOverlay()
       });
-
-    this.registerControls();
   }
 
   private registerControls(): void {
@@ -65,13 +71,8 @@ export class GameRunner {
     });
 
     this.boardKeyManager.register(["x", "X"], (_, __) => {
-      this.onExitHandler?.();
+      this.handlers.exit?.();
     });
-  }
-
-  public onExit(callback: () => void) {
-    this.onExitHandler = callback;
-    return this;
   }
 
   private renderFrame({ elapsedTime, drawableElements }: GameTickEvent): void {
